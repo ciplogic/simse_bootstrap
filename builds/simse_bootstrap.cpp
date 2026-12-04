@@ -1238,6 +1238,7 @@ struct ns11_IlMethod {
     Bool grows;
     Str places;
     ns11_IlCallSurface surface;
+    Int declAt;
 };
 SIMSE_PACK_POP
 // src/linear/LinearForm.kt
@@ -1824,13 +1825,13 @@ SIMSE_PACK_POP
 // The program's string literals: one pool, and two run-length encoded index
 // series (offsets as deltas, then lengths), each as what to subtract from the
 // previous value; strtable.hpp has the stream format.
-static const Int __sm_stringCount = 1541;
+static const Int __sm_stringCount = 1542;
 static const char __sm_stringPool[] =
-    ": %lld calls\\n\", kMethodNames[nodes[id].body],\n                        (long long) nodes[id].total, (long long) nodes[id].calls);\n                reportNode(out, id, depth + 1);\n            }\n        }\n\n        // The two summaries: one row per body, summed over every path it ran on - the\n        // inclusive total, and the self time (each node's total minus what its children\n        // covered: the time the body itself carried). Biggest 50 of each, in order; a body\n        // the run never entered has no calls and is not listed.\n        void reportTopLists(FILE *out) {\n            Int methodCount = 0;\n            for (Int i = 1; i < nodes.size(); i++) {\n                if (nodes[i].body + 1 > methodCount) {\n                    methodCount = nodes[i].body + 1;\n                }\n            }\n            List<Int64> totals;\n            List<Int64> selfs;\n            List<Int64> calls;\n            for (Int i = 0; i < methodCount; i++) {\n                totals.push_back(0);\n                selfs.push_back(0);\n                calls.push_back(0);\n            }\n            for (Int i = 1; i < nodes.size(); i++) {\n                Int body = nodes[i].body;\n                Int64 childrenTotal = 0;\n                for (Int c = 0; c < nodes[i].children.size(); c++) {\n                    childrenTotal = childrenTotal + nodes[nodes[i].children[c]].total;\n                }\n                totals[body] = totals[body] + nodes[i].total;\n                selfs[body] = selfs[body] + nodes[i].total - childrenTotal;\n                calls[body] = calls[body] + nodes[i].calls;\n            }\n            reportTop(out, \"total\", totals, calls, methodCount);\n            reportTop(out, \"self\", selfs, calls, methodCount);\n        }\n\n        void reportTop(FILE *out, const char *label, List<Int64> &values, List<Int64> &calls, Int methodCount) {\n            Int limit = 50;\n            if (methodCount < limit) {\n                limit = methodCount;\n            }\n            List<Bool> used;\n            for (Int i = 0; i < methodCount; i++) {\n                used.push_back(false);\n            }\n            fprintf(out, \"top %d methods by %s:\\n\", (int) limit, label);\n            Int shown = 0;\n            for (Int k = 0; k < limit; k++) {\n                Int best = -1;\n                for (Int i = 0; i < methodCount; i++) {\n                    if (used[i] || calls[i] == 0) {\n                        continue;\n                    }\n                    if (best < 0 || values[i] > values[best]) {\n                        best = i;\n                    }\n                }\n                if (best < 0) {\n                    break;\n                }\n                used[best] = true;\n                shown = shown + 1;\n                fprintf(out, \"%3d. %-52s %12lld " "\n// Resolves 'symbol' from 'library', loading the library once and caching the handle (a small\n// fixed table: a program names a handful of libraries at most). A missing library or symbol\n// answers null, which the thunk turns into the declaration's default value rather than a\n// crash. The handle is the loader's own (a FARPROC on Windows, a void* from dlsym elsewhere);\n// the thunk casts the result to the declaration's function-pointer type, which is the one\n// object-pointer-to-function-pointer conversion the language cannot spell.\n    inline void * __sm_nativeResolve (const char * library, const char* symbol) {\n        struct Entry {\n            const char * library;\n            void * module;\n        };\n        static Entry table[16];\n        static int count = 0;\n        void * module = nullptr;\n        for (int i = 0; i < count; i++) {\n        if (std::strcmp(table[i].library, library) == 0) {\n            module = table[i].module;\n            break;\n        }\n    }\n        if (module == nullptr) {\n            #ifdef _WIN32\n                    module = (void *)::LoadLibraryA(library);\n            #else\n            module = ::dlopen(library, RTLD_NOW | RTLD_LOCAL);\n            if (module == nullptr) {\n                // The macOS spelling of the same runtime library: a declaration that\n                // names the Linux SONAME (\"libsqlite3.so.0\") loads there as\n                // \"libsqlite3.dylib\". Derived from the name, so one declaration serves\n                // both, and a name that never held \".so\" is tried as written only.\n                const char* so = std::strstr(library, \".so\");\n                if (so != nullptr) {\n                    char dylib[256];\n                    int head = (int)(so - library);\n                    if (head > 0 && head < 248) {\n                        std::memcpy(dylib, library, (size_t)head);\n                        std::memcpy(dylib + head, \".dylib\", 7);\n                        module = ::dlopen(dylib, RTLD_NOW | RTLD_LOCAL);\n                    }\n                }\n            }\n            #endif\n            if (module != nullptr && count < 16) {\n                table[count].library = library;\n                table[count].module = module;\n                count++;\n            }\n        }\n        if (module == nullptr) {\n            return nullptr;\n        }\n        #ifdef _WIN32\n            return (void *)::GetProcAddress((HMODULE) module, symbol);\n        #else\n        return ::dlsym(module, symbol);\n        #endif\n    }\n    " "() - start;\n            nodes[node].total = nodes[node].total + elapsed;\n            stack.pop_back();\n        }\n\n        // The report, to the profile file: the two top-50 summaries first (every body\n        // aggregated over all its paths, by inclusive total and by self time), then the call\n        // tree. A node is one exact stack, so a child's total is time inside its line's, and\n        // the file needs no sharing rules: nothing is unfolded twice.\n        void report() {\n            FILE *out = stderr;\n            if (kProfileFile[0] != 0 && kProfileFile[0] != '-') {\n                FILE *opened = fopen(kProfileFile, \"w\");\n                if (opened != NULL) out = opened;\n            }\n            reportTopLists(out);\n            fprintf(out, \"tree:\\n\");\n            reportNode(out, 0, 0);\n            if (out != stderr) fclose(out);\n        }\n\n    private:\n        List<CallNode> nodes;\n        Dictionary<Int64, Int> nodeOf;\n        List<Int> stack;\n\n        void reportNode(FILE *out, Int node, Int depth) {\n            if (depth > 256) {\n                return;\n            }\n            List<Int> kids;\n            for (Int i = 0; i < nodes[node].children.size(); i++) {\n                kids.push_back(nodes[node].children[i]);\n            }\n            Int n = kids.size();\n            for (Int i = 0; i < n; i++) {\n                Int best = i;\n                for (Int j = i + 1; j < n; j++) {\n                    if (nodes[kids[j]].total > nodes[kids[best]].total) {\n                        best = j;\n                    }\n                }\n                if (best != i) {\n                    Int tmp = kids[i];\n                    kids[i] = kids[best];\n                    kids[best] = tmp;\n                }\n            }\n            for (Int i = 0; i < n; i++) {\n                Int id = kids[i];\n                for (Int d = 1; d < depth; d++) {\n                    fputc(' ', out);\n                }\n                if (depth > 0) {\n                    fputc('+', out);\n                }\n                fprintf(out, \"%s():%lld " "\";\n\n    class ProfileApp;\n\n    // One body entry: pushes the node it lands on, and banks the elapsed time there when\n    // the body leaves.\n    class ProfileScope {\n    public:\n        ProfileScope(Int index, ProfileApp *app);\n        ProfileScope(const ProfileScope &) = delete;\n        ProfileScope &operator=(const ProfileScope &) = delete;\n        ~ProfileScope();\n\n    private:\n        Int node_;\n        ProfileApp *app_;\n        Int64 start_;\n    };\n\n    class ProfileApp {\n    public:\n        ProfileApp() {\n            // Node 0 is the root: the stack outside main. It has no body and no line.\n            nodes.push_back(CallNode());\n        }\n\n        ProfileScope measure(Int index) {\n            return ProfileScope(index, this);\n        }\n\n        // Answers the node this entry lands on: the node of the stack as it is before this\n        // body is pushed, for this body - created on first sight. Two call sites of a body\n        // are two nodes, because they arrive through two stacks.\n        Int enter(Int index) {\n            Int parent = 0;\n            if (stack.size() > 0) {\n                parent = stack.back();\n            }\n            Int64 key = ((Int64) parent << 32) | (Int64) index;\n            Int *found = nodeOf.valuePtr(key);\n            Int node = 0;\n            if (found == nullptr) {\n                node = (Int) nodes.size();\n                nodes.push_back(CallNode());\n                nodes[node].body = index;\n                nodeOf.insert_or_assign(key, node);\n                nodes[parent].children.push_back(node);\n            } else {\n                node = *found;\n            }\n            nodes[node].calls = nodes[node].calls + 1;\n            stack.push_back(node);\n            return node;\n        }\n\n        void leave(Int node, Int64 start) {\n            Int64 elapsed = " "#include <cstdio>\n\n// ---- profiling (--profile) ------------------------------------------------\n// Every emitted body starts with a profileApp.measure(<index>) whose constructor counts the\n// entry and whose destructor banks the elapsed time; the report prints when the program\n// leaves. The index is a compile-time constant and the names are the table of constants\n// below, so a measurement is one array index and no string compare. An entry lands on a\n// *node* of a call tree: a node is one exact call stack - the pair (the stack it was reached\n// through, the body) - so two call sites of one body are two nodes, and a node's totals are\n// exactly the calls that reached it. The report prints the two top-50 summaries (by\n// inclusive total, by self time), then every node's children beneath it, largest total\n// first: a child is time inside its own line, never more.\nnamespace simse_profiling {\n    // One node of the call tree: the body that ran, the path's inclusive totals, and the\n    // nodes created under it. The ordinal of a node stands for the whole stack that reaches\n    // it, so a child is keyed by (parent ordinal, body).\n    struct CallNode {\n        Int body;\n        Int64 total;\n        Int64 calls;\n        List<Int> children;\n        CallNode() : body(0), total(0), calls(0) {}\n    };\n\n    // Index -> name, by the same constant measure receives; defined with the bodies.\n    extern const char *const kMethodNames[];\n\n    // Where the tree goes when the program leaves (--profile-file, default\n    // simse_profile.txt; a lone '-' keeps it on stderr).\n    static const char *const kProfileFile = \"" "\n// NativeInvoke (impl_specs/native-interop.md): the shared-library loader a\n// declaration with the SmGen(\"native\", ...) attribute binds its symbol with. Windows loads through\n// windows.h's LoadLibraryA/GetProcAddress, everywhere else through dlfcn.h's\n// dlopen/dlsym; either way the lookup is at run time rather than a link-time\n// import, so the program links nothing.\n    #ifdef _WIN32\n    #ifndef WIN32_LEAN_AND_MEAN\n    #define WIN32_LEAN_AND_MEAN\n    #endif\n    #ifndef NOMINMAX\n    #define NOMINMAX\n    #endif\n    #include<windows.h>\n    #else\n    #include<dlfcn.h>\n    #endif\n    #include<cstring>\n    " "();\n        node_ = app_->enter(index);\n    }\n\n    ProfileScope::~ProfileScope() {\n        app_->leave(node_, start_);\n    }\n}\n\nnamespace {\n    simse_profiling::ProfileApp profileApp;\n\n    // The tree, when the program leaves: a static outlives every automatic scope, so this\n    // runs after main returned - whichever return it took.\n    struct ProfileReport {\n        ~ProfileReport() { profileApp.report(); }\n    } profileReport;\n}\n\n" "usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]" ": %8lld calls\\n\", (int) shown, kMethodNames[best],\n                        (long long) values[best], (long long) calls[best]);\n            }\n            fprintf(out, \"\\n\");\n        }\n    };\n\n    ProfileScope::ProfileScope(Int index, ProfileApp *app) : node_(0), app_(app) {\n        start_ = " "ambiguous call of '@': a lambda argument fits a declaration taking a callable and one taking a plain value (C++ would silently take the plain one); pass the type arguments explicitly ('@<...>(...)')" "'@' takes a counted reference ('&@') and the argument is a raw pointer: a pointer cannot become a reference in place - make a reference variable one line before the call (var ref: &@ = &value)" "invalid interpolation string: `@(` must hold one name and be closed by `)` (`@(name)`); for a literal `@`, write it in a \"...\" string or in a raw string that does not interpolate" "invalid interpolation string: `@` must be followed by a name (`@name`) or `@(name)`; for a literal `@`, write it in a \"...\" string or in a raw string that does not interpolate" "json: field '@' of '@' is not a data class or a scalar (a generated serializer for a generic or pointer field is not implemented yet)" "a `for` iterates a machine (`..T`) or a type with a `|`, and | has neither; iterate a container with `while` and an index" "the lambda parameter '@' has no type: annotate it (e.g. '@: T') or use the lambda where a callable type expects one" "suspend: a body-less `suspend` declaration has no lowering yet (the leaves arrive with the file and socket steps)" "cannot infer @@ of '@': no argument names @ (a callable argument does not); pass @ explicitly ('@<...>(...)')" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' returns a value the suite discards)" "// Generated by the Simse compiler. Do not edit.\n#include \"src/rtl/simse.hpp\"\n#include <type_traits>\n\n" "suspend: a body that also yields is not supported (a `for` machine is a local and cannot cross a suspension)" "unsupported: construct a union class in a 'var'/'val' declaration ('var x = U(...)') or as 'return (value)'" "'@' is not an operator: 'get', 'set', 'compareTo', 'equals', 'plus' and 'plusAssign' are the operators" "yield: a `this` parameter cannot be a field; write the receiver before the name (`fun T.name`) instead" "invalid interpolation string: a dollar-brace item must be closed by a brace (`one expression` inside)" "static_assert(sizeof(__sm_stringPool) - 1 == @, \"the string pool and its length index disagree\");" "'@' is a prelude type: give the declaration another name (the prelude's types are emitted by name)" "a lambda cannot reach `this` yet: a lambda captures by value, and reference captures are deferred" "internal: the IL verifier found @ problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)" "suspend: a `for` over a machine cannot cross a suspension; collect the values into a `List` first" "`!!` inside a lambda propagates into the lambda's own result, and this parameter's type has none" "construct a union class in a 'var'/'val' declaration ('var x = U(...)') or as 'return (value)'" "resourcesInstall(__sm_stringTable, __sm_stringCount, __sm_resourceIndex, __sm_resourceCount);" "@:@:@: duplicate test name '@' (packages '@' and '@'; the suite imports both, so rename one)" "'@' is not a type parameter of this declaration; a protocol constraint names one of its own" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' takes parameters)" "'set' is not declared for this receiver: an index write needs 'operator set(index, value)'" "verify-il: '@' line @: '@' is read where no write reaches it on every path - first after @" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' has a receiver)" "// them into the program's `Resources` table (`resourcesInstall`, src/rtl/resources.kt)." "unsupported: no protocol of '@' declares '@'; add it to a protocol in the 'when' clause" "'@' has an unInit: hold it by '*@' or '&@' - a value copy would run its destructor too" "'@' is constrained by both '@' and '@', which declare '@': the call would be ambiguous" "Generated C++:may name one of its symbols itself. (`filestream` moved on with the type" "case @::@: ::new ((void *) &this->@) @(std::move(other.@)); this->_type = @::@; break;" "the receiver protocol '@' names its machine; pass its @ yielded argument(s) ('@<...>')" "protocol '@': the receiver must be the first type parameter ('fun <@> @.method(...)')" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' is generic)" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' is suspend)" "unInit is a type's destructor: it is not called - the value's last owner destroys it" "unsupported: '@' on type parameter '@' needs a protocol: 'fun f<@>(...) when @: P'" "// string-table indices, key then value; the generated initialization pass builds" "// File-level static storage (specs/statics.md): initialized before main's body." "'@' is a ref class: build it as '&@(...)' - a ref class is held by '&@' or '*@'" "// series (offsets as deltas, then lengths), each as what to subtract from the" "Generated C++:the C runtime's `system` (`_popen` where the output is captured)" "`!!` propagates a failure, and this function returns nothing to propagate into" "json: the json:helpers resource is missing (a section of modules/json/_res.md)" "legend: async! is declared suspend, async is inferred from the callee it shows" "native: '|' names no library (@SmGen(\"native\", \"<library>\", \"<symbol>\"))" "// The resources the compiler read from `_res.md` files (specs/resources.md):" "native: '@' (@) generates the thunk '@' with a different binding - rename one" "suspend: the body nests deeper than the lowering allows (a cycle in the AST?)" "// The program's string literals: one pool, and two run-length encoded index" "the base chain of '@' reaches '@', which is not in scope: import its package" "case @::@: ::new ((void *) &this->@) @(other.@); this->_type = @::@; break;" "inline Bool operator!=(const @* self, @ tag) { return self->_type != tag; }" "inline Bool operator==(const @* self, @ tag) { return self->_type == tag; }" "inline Bool operator!=(const @& self, @ tag) { return self._type != tag; }" "inline Bool operator==(const @& self, @ tag) { return self._type == tag; }" "`!!` propagates a failure, so the enclosing function must return `Res<T>`" "`!!` must be the whole right-hand side of a `val`/`var`, an assignment, " "this index has no 'operator set(index, value)': an index write needs one" "    if (this) {\n        return \"true\"\n    }\n    return \"false\"\n" "invalid interpolation string: no separator byte is free in the template" "namespace simse_profiling {\n    const char *const kMethodNames[] = {\n" "an expression body needs the return type spelled (`fun f(): T = expr`)" "forWalk before file=@ stmtsName=@ containerName=@ kids=@ init=@ wrap=@" "invalid interpolation string: a dollar-brace item holds one expression" "suspend: a `return` of a suspension in a function that answers nothing" "'@' is a union class: match its arms with when, do not destructure it" "fixpoint: @ trusted, @ signatures, @ provenance, @ statics, @ blocked" "simse_strTableDecode(__sm_stringPool, starts, lens, __sm_stringTable," "'@' declares unInit: a class with a destructor must be a 'ref class'" "'@' is not a type in scope: import its package or check the spelling" "Generated C++:POSIX packs it in a wait status). The section is `emit" "'@' does not satisfy protocol '@': no '@' matching '@' is in scope" "simse_strTableExpand(__sm_stringStarts, starts, __sm_stringCount);" "union class '@': 'None' is the tag's empty state; rename the field" "a call of '@' with @ argument(s) where its record says @ - line @" "'@' cannot be a base: it declares 'unInit', so it is handle-only" "'@.@' would replace '@.@': overriding is not part of inheritance" "'@' is not destructurable: the pattern needs a data class value" "a `for (*x in m)` needs an `iter`, and a machine yields values " "types are not compatible: '@' takes '@' and the argument is '@'" "union class '@': '_type' is the tag's storage; rename the field" "simse_strTableExpand(__sm_stringLens, lens, __sm_stringCount);" "suspend: an extension function's receiver is not supported yet" "the lambda's parameter '@' is @, the callable position takes @" "Generated C++:marker (`@SmGen(\"cpp\")`, specs/attributes.md)" "assign to a variable, a field, an index, or through a pointer" "expected the receiver of the protocol's method ('T.toString')" "forWalk after file=@ realName=@ containerName=@ kids=@ init=@" "reached`, so a program that never fetches carries none of it." "unsupported: no symbol for the implementation of protocol '@'" "gzip: the deflate distance goes past the start of the output" "json: two data classes are named '@'; a serializer needs one" "suspend: a suspension's callee must be a plain function name" "the lambda's body answers @, the callable position answers @" "union class '@': '@' is a generated member; rename the field" "zip: no end-of-central-directory record (not a zip archive?)" "'@' cannot be a base: a base class takes no type parameters" "Generated C++:type* whose layout only C++ can express (`std" "gzip: the compression level must be 1 (fastest) to 9 (best)" "pointer root: loop not immobile (grows call or deref write)" "suspend: a generic suspending function is not supported yet" "the slot '@' has neither a type nor an initializer - line @" "'@' is declared with @ value parameter(s) on this receiver" "--tests found no @Test function among the compiled modules" "internal: the body of '@' is not expressible in the IL (@)" "no source for @SmGen(\"kt\", \"|\") (needs the resource |)" "promoteFor @ -> iter (deep element, read-only body) file=@" "suspend: a `main(args)` that suspends is not supported yet" "unknown protocol '@': declare it with 'protocol @ fun ...'" "    static Fn fn = (Fn) __sm_nativeResolve(\"@\", \"@\");" "'@' cannot derive from '@': only a plain 'data class' can" "native: '@' has a parameter type the generator cannot map" "protocol '@': the receiver must name the implemented type" "unsupported: namespaced symbol '@' needs a global wrapper" "forWalk unstable stmt@ @ file=@ line=@ template=@ root=@" "typed single-use temporaries: @, inlined at their use: @" "cannot resolve import '@': no file declares package '@'" "std::memcpy(@, strBoolView(@).ptr, strBoolView(@).len);" "// previous value; strtable.hpp has the stream format." "construct it (Point(1, 2)) or name a value of the type" "gzip: unsupported compression method (only deflate, 8)" "native: '@' has a return type the generator cannot map" "an operator function needs a receiver: 'fun T.@(...)'" "json: the generic data class '@' is not supported yet" "static Span<Char> __sm_stringTable[__sm_stringCount];" "suspend: the local '@' has no type to make a field of" "verify-il: '@' carries @ unwritten read(s) of its own" "'@' declares unInit twice: a type has one destructor" "a jump to '@', which the body never defines - line @" "a method whose C++ is generated must not have a body" "a value operand neither in the frame nor in the pool" "name the protocol before 'fun' or after it, not both" "unsupported: a lambda outside a closure construction" "'@' already has a field '@' (inherited or declared)" "'@' cannot be a base: only a plain 'data class' can" "json: '@' is not a data class or a supported scalar" "suspend: an extension function is not supported yet" "unsupported: a machine's type has no class to spell" "unsupported: generated parameter '@' without a type" "yield: a `for` over a machine cannot cross a yield " "yield: the local '@' has no type to make a field of" "(the machine a call creates has no type to make a " "a `>` closer ran into `=`: write a space before it" "attribute arguments are string or integer literals" "internal: a closure class could not be written (@)" "rather than places: iterate it with `for (x in m)`" "resources @ section group(s) from the module roots" "the emitter must not generate one. `filestreamhpp`" "the four operations a signed `Int64` cannot answer" "unsupported: generic-qualified expression '@<...>'" "field of); collect the values into a `List` first" "gzip: the stream is too short to be a gzip member" "zip: the central directory is outside the archive" "@(@&& other) noexcept { this->moveFrom(other); }" "bind the value to a local, or drop the statement" "suspend: a `this` parameter is not supported yet" "the base of '@' must be a data class; '@' is not" "union class '@' generates '@': rename the method" "unsupported: typealias '@' without a target type" "'when' matches a value or 'else', not a pattern" "expected 'TypeParameter: Protocol' after 'when'" "expected 'fun' or an attribute after 'operator'" "isOfType(simse_addressOf(@), SmOptTypes::Value)" "the argument is @ @ and the parameter wants @ @" "the generic class '@' is not destructurable yet" "union class '@': the argument's type is unknown" "expected 'fun' or an attribute after 'suspend'" "makeRef<std::remove_cvref_t<decltype((@))>>(@)" "union class '@' has no arm '@'; the arms are @" "expected 'fun' or an attribute after 'borrow'" "the value is @ @ and the function returns @ @" "@(const @& other) { this->copyFrom(other); }" "Generated C++:is `UInt64`'s unsigned surface" "gzip: not a gzip stream (the magic is 1f 8b)" "pattern '@' has @ elements, '@' has @ fields" "the base chain of '@' is a cycle through '@'" "xml: content after the root element at line " "    out.append('\"')\n    out.append(':')\n" "`|` stands on its own as a statement (`i|`)" "a concatenation into a slot with no storage" "a protocol declares a signature, not a body" "bind it (val p = Point(1, 2)) or pass it on" "data class '@' expects @ field(s) but got @" "gzip: the header ends inside an extra field" "inline @ @(Int value) { return (@) value; }" "no overload of '@' takes @ type argument(s)" "simse_spanOfStr(simse_addressOf((@).get()))" "zip: the archive is empty or cannot be read" "'@' is a C++ keyword; give it another name" "; only stored (0) and deflate (8) are read" "gzip: the CRC32 does not match the trailer" "gzip: the header ends inside the file name" "simse: --diagnostics requires a topic list" "zip: the entry name is not safe to write: " "an index write with no operator arguments" "auto __smProfile = profileApp.measure(@);" "case @::@: simse_destroy(this->@); break;" "forWalk refuse @ file=@ line=@ template=@" "gzip: invalid deflate literal/length code" "gzip: the ISIZE does not match the output" "unsupported: '..' without an element type" "unsupported: parameter '@' without a type" "zip: a malformed central directory record" "    out.append('}')\n    return out\n}\n" "    return jsonQuoted(this.toString())\n" "'@' expects @ type argument(s) but got @" "::new ((void *) &@) @(std::move(value));" "gzip: the header ends inside the comment" "protocol '@': parameter '@' needs a type" "static const Int __sm_resourceCount = @;" "union class '@' has no field of type '@'" "xml: the processing instruction at line " " is a Zip64 one, which is not supported" "'else' must be the last arm of a 'when'" "@return simse_closureFunc<@>(@, *this);" "gzip: the reserved header flags are set" "reinterpret_cast<@>(simse_addressOf(@))" "static const @ __sm_stringStarts[] = @;" "static struct __SmStringTableInitType {" "sync @ declarations reach no suspension" "union class '@' takes at most one value" "unsupported: Opt-vs-null comparison '@'" "zip: the central directory is truncated" "`!!` is not allowed inside a condition" "an '@' with too many operands - line @" "an expression statement must be a call" "an initializer with no expression form" "expected 'class' or 'fun' after 'data'" "gzip: invalid deflate code-length code" "no overload of '@' takes @ argument(s)" "reached`, so a program that never runs" "static const Int __sm_stringCount = @;" "suspend: the parameter '@' has no type" "task->loop = &simse_tasks::taskLoop();" "template <Bool SmManaged, @> struct @;" "the value is @ @ and the target is @ @" "a body-less method needs an attribute" "an '@' with too few operands - line @" "simse: --profile-file requires a path" "static const @ __sm_stringLens[] = @;" "static const char __sm_stringPool[] =" "unInit: the receiver has no type name" "unsupported: field '@' without a type" "writes a field, an index or a pointer" "zip: Zip64 archives are not supported" "zip: cannot create the output folder " "'@' is never closed: expected '@', @" "a base class takes no type arguments" "constructor call with no destination" "internal: task field '@' has no type" "simse_argIndex = simse_argIndex + 1;" "static Int __sm_resourceIndex[] = @;" "the closest declared function is '@'" "xml: expected '>' after the '/' of <" "yield: the parameter '@' has no type" "'@' is declared with @ parameter(s)" "'when' can have only one 'else' arm" "a concatenation in a value position" "a concatenation with no destination" "gzip: invalid deflate distance code" "simse_spanOfStr(simse_addressOf(@))" "std::memcpy(@, @.data(), @.size());" "structured statement reached the IL" "@ function(s) on the emission list" "@& operator=(@&& other) noexcept {" "Bool tryAdvance(@* self, @* out) {" "bind it (val p: *T = h.getAs<T>())" "gzip: invalid deflate code lengths" "return self->_type == typeToCheck;" "rewrote @ declaration signature(s)" "the slot '@' has no type to assign" "xml: the document holds no element" "zip: cannot create the folder for " "a method operand out of the table" "expected 'fun' after an attribute" "fn @ after linFinishForEmission @" "fn @: emitting, body stages begin" "gzip: invalid deflate code counts" "gzip: invalid deflate length code" "gzip: invalid stored block length" "promotePlace @ -> *(place) file=@" "template <@> struct @<false, @> {" "unsupported: main with parameters" "    println(\"1 test passed\")\n" "'set' takes an index and a value" "@(@, Str(argv[simse_argIndex]));" "a label operand out of the table" "an op with no signature - line @" "borrow- @ C++ calls it (prelude)" "fn @ after linLowerForEmission @" "gzip: invalid deflate block type" "no pointer wrap for the receiver" "simse: --prelude requires a path" "template <@> struct @<true, @> {" "xml: an attribute value at line " "yield: the field '@' has no type" "'get' takes one index parameter" "a slot operand out of the frame" "a type operand out of the table" "hoistSpan @ -> @ bound @ file=@" "int main(int argc, char** argv)" "receiver-neither-range-nor-span" "simse: --module requires a path" "simse_rc = (int) simse_root->@;" "the base class is already named" "the block does not only read it" "the closest visible type is '@'" "the type '@' is reached through" "void copyFrom(const @& other) {" "while (simse_argIndex < argc) {" "~@() { this->destroyActive(); }" "@ name(s) reached for emission" "@& operator=(const @& other) {" "@:@: Unexpected character: '@'" "Generated C++:section is `emit" "a text operand out of the pool" "a twin return with no argument" "expected '->' in function type" "expected 'class' after 'union'" "expected 'package' declaration" "gzip: the trailer is truncated" "reinterpret_cast<@>((@).get())" "storage not stable in the loop" "struct @ : simse_tasks::Task {" "the construction needs a place" "zip: cannot create the folder " "    return jsonQuoted(this)\n" "Int starts[__sm_stringCount];" "a label with no name - line @" "a static write with no target" "a twin return with no payload" "enum value must be an integer" "gzip: the header is truncated" "json: trailing text at byte |" "simse: --root requires a path" "simse_tasksStart(simse_root);" "type name in a value position" "unInit: no declaration of '@'" "xml: bad character reference " "xml: expected a name at line " "    return this.toString()\n" "a concatenation with no part" "gzip: truncated deflate data" "template, receiver or static" "the cast needs a place to go" "the shell, one wait, and the" "unknown source generator '@'" "xml: a quoted value at line " "'@' cannot be expressed yet" "'@' takes the other operand" "@ = @ + strBoolView(@).len;" "@ = simse_str_data(&@) + @;" "@ refuse @: @ file=@ line=@" "Int lens[__sm_stringCount];" "__SmStringTableInitType() {" "expected method declaration" "nothing follows the binding" "place root not a plain name" "the capture '@' has no type" "verify-il: '@': @ - after @" "    if (fn == nullptr) {\n" " does not match the record" "!the walk did not settle:0" "--showLinearRepresentation" "@ task function(s) colored" "List<Str> @ = List<Str>();" "a cast with no destination" "a cast with no target type" "a field write with no name" "a type name is not a value" "compound assignment target" "emitting @ input module(s)" "fn @ after semInferTypes @" "if (self->_type == @::@) {" "initializer is not a place" "self->@(std::move(value));" "simse: prelude not found: " "simse_println((@), stdout)" "string table: @ literal(s)" "unInit takes no parameters" "void simse_initStatics() {" "xml: expected '>' after </" " bytes, not the recorded " " uses compression method " "'continue' outside a loop" "@* simse_root = (@*) @();" "a part of a concatenation" "analyzed, @ diagnostic(s)" "duplicate declaration '@'" "element binding not found" "expected lambda parameter" "found the end of the file" "found the end of the line" "generated kt.kt @ decl(s)" "or a statement of its own" "simse: -o requires a path" "the target is not a place" "void moveFrom(@& other) {" "wrote @ (@ bytes) in @ ms" "xml: expected '<', found " "xml: the comment at line " "zip: the local header of " "    operator @() const {" "    var out: Str = \"{\"" "a jump with no condition" "cannot assign to val '@'" "expected 'class' after '" "expected a protocol name" "index read under a deref" "simse_print((@), stdout)" "unsupported: call target" "    out.appendStr(this." " is outside the archive" "@ = simse_str_data(&@);" "a store with no pointer" "expected 'val' or 'var'" "expected parameter name" "hoistSpan @ -> @ file=@" "int simse_argIndex = 1;" "return ((@*) _sm_h)->@;" "simse_addressOf(Str(@))" "the reference promotion" "unexpected end of input" "writes a file-level var" "} __sm_stringTableInit;" "    out.append('\"')\n" "    println(\"running " " never closes with ';'" "'break' outside a loop" "@ = strCountDigits(@);" "`FileStream`, the open" "a cast with no operand" "a closure with no body" "a declare with no slot" "a return with no value" "a write with no target" "duplicate protocol '@'" "fn @ @ op(s) extracted" "reinterpret_cast<@>(@)" "simse_root->release();" "switch (other._type) {" "switch (this->_type) {" "this->_type = @::None;" "this->copyFrom(other);" "this->destroyActive();" "this->moveFrom(other);" "unInit returns nothing" "void destroyActive() {" "    out.append(',')\n" "*out = self->current;" "@ = std::move(value);" "a call with no callee" "amalgamation: @ bytes" "analyzing @ module(s)" "condition-not-advance" "counter-slot-mismatch" "expected a string key" "fn @ lowers as a task" "fun @.toJson(): Str {" "if (!advance(self)) {" "if (this != &other) {" "receiver-type-unknown" "return (RawPtr) task;" "simse_tasksRunLoop();" "spanFor @ -> @ file=@" "std::memcpy(@, @, @);" "xml: unknown entity &" "    out.appendStr(\"" "  (declared suspend)" "' takes no arguments" "<generated>/tests.kt" "> lacks '=' at line " "@ = the address of @" "Var,Text,Value,Value" "a function marked '@" "a jump with no label" "a label with no name" "an unsupported shape" "binding type unknown" "body-empty-or-yields" "counter-slot-missing" "element-type-unknown" "expected declaration" "expression statement" "if (_type == @::@) {" "machine-type-unknown" "simse: cannot write " "simse_initStatics();" "struct @ : @<@, @> {" "unknown function '@'" "unsupported type '@'" "void run() override;" "xml: an '&' at line " "--when-copy-subject" "@ @(RawPtr _sm_h) {" "@ has no member '@'" "@ has no method '@'" "Var,Method,Value..." "__sm_stringTable[@]" "callee-not-a-member" "element is not deep" "enum class @ { @ };" "expected ',' or ']'" "expected ',' or '}'" "expected enum value" "expected expression" "fun main(): Int {\n" "machine.branch = 0;" "prelude @ @ decl(s)" "return self->_type;" "static_cast<Int>(@)" "strAddInt(@, @, @);" "the instruction '@'" "the pure-call reuse" "the receiver of '@'" "unterminated object" "unterminated string" "xml: the CDATA in <" " tests passed\")\n" "' marks a function" "--no-when-dispatch" "@ _type = @::None;" "@(@,init=@,kids=@)" "@* task = new @();" "__sm_stringCount);" "an argument of '@'" "bad unicode escape" "return Str(fn(@));" "simse_addressOf(@)" "simse_spanOfStr(@)" "span-unstable-body" "strBoolView(@).len" "tasksReleaseHandle" "unterminated array" "zip: cannot write " "zip: the CRC32 of " "    using Fn = @;" "'@' must answer @" "--when-first-char" "<generated>/kt.kt" "> opened at line " "@ = @ + @.size();" "@ type(s) emitted" "Var,Type,Value..." "[diagnostics:@] @" "assignment target" "body-prefix-shape" "if (!(@)) goto @;" "int simse_rc = 0;" "json: | at byte |" "machine.@ = self;" "return (@) fn(@);" "return _sm_proto;" "simse_list_append" "simse_optHasValue" "simse_profile.txt" "simse_resHasValue" "simse_tasksFinish" "the concat fusion" "void @(@ value) {" "zip: the data of " "!std::is_same_v<" "*@ = (char) (@);" "--no-check-types" "0123456789ABCDEF" "<unsupported: @>" "@.resize(@ + @);" "CallIndirectVoid" "Char* __sm_catP;" "Expr.GenericName" "InternetReadFile" "Var,Var,Value..." "_type = @::None;" "borrow-dirty @:@" "expected a value" "file @ @ decl(s)" "inferType[@] = @" "reinterpret_cast" "resourcesEntries" "resourcesInstall" "return &self->@;" "return simse_rc;" "self->setNone();" "simse_math_atan2" "simse_math_fabsf" "simse_math_floor" "simse_math_log10" "simse_math_round" "simse_math_sqrtf" "sm_suspend_point" "tryAdvance(@, @)" "type parameters " "unknown type '@'" "verify-il:   '@'" "void setNone() {" "--profile-nanos" "/*unsupported*/" ": unsupported: " "@ @_invoke(@) {" "@:@:@: error: @" "Int __sm_catAt;" "InternetOpenUrl" "Method,Value..." "SIMSE_PACK_PUSH" "SmUnionManaged<" "Var,Value,Value" "a concatenation" "async  @   <- @" "cannot express " "default: break;" "init-not-a-call" "inline @ @(@) {" "return machine;" "return nullptr;" "simse_@_fromInt" "simse_math_acos" "simse_math_asin" "simse_math_atan" "simse_math_cbrt" "simse_math_ceil" "simse_math_cosf" "simse_math_cosh" "simse_math_fabs" "simse_math_log2" "simse_math_powf" "simse_math_sinf" "simse_math_sinh" "simse_math_sqrt" "simse_math_tanf" "simse_math_tanh" "simse_nowMicros" "simse_nowMillis" "simse_spanOfStr" "type parameter " "void @::run() {" "xml: attribute " "zip: the entry " "        \"\"\n" "    println(\"" "    return 0\n" " is not quoted" "' needs a body" "(a value call)" "--profile-file" "@ @_invoke(@);" "SIMSE_PACK_POP" "Type.Reference" "Var,Text,Value" "\\generators\\" "_closure_owner" "bad number '|'" "borrowprov @ @" "if (!@) goto @" "if (@) goto @;" "loop not found" "loop-not-found" "machine.@ = @;" "simse_argIndex" "simse_math_cos" "simse_math_exp" "simse_math_log" "simse_math_pow" "simse_math_sin" "simse_math_tan" "simse_nowNanos" "simse_optValue" "simse_resError" "simse_resValue" "strCountDigits" "struct @ : @ {" "tasksSuspendAt" " is encrypted" " is malformed" " is truncated" " never closes" "(&_sm_proto, " "--diagnostics" "--module-root" "@ = @.size();" "@ = concat(@)" "@* _sm_out, @" "@_@_yieldable" "Expr.FloatLit" "GetStaticAddr" "RawPtr @(@) {" "Stmt.Continue" "Stmt.ExprStmt" "Type.Function" "Var,Var,Value" "\n## closure " "__sm_native_@" "_type = @::@;" "a lambda body" "body writes @" "ct disamb m=@" "destroyActive" "expected '->'" "expected 'in'" "expected name" "expected type" "if (@) goto @" "makeList<@>()" "makeRef<@>(@)" "package rtl\n" "resourceStore" "return *this;" "return Str();" "return false;" "return fn(@);" "simse_optNone" "simse_optSome" "simse_out.cpp" "span-unstable" "static_assert" "unsupported: " "  captures (" " unpacks to " "(@) (@) -> @" "--showBorrow" "--showEscape" "-=!<>&|+*%^." ".toJson())\n" "/generators/" "@ = new @(@)" "@.resize(@);" "CallIndirect" "Expr.BoolLit" "Expr.CharLit" "Expr.NullLit" "InternetOpen" "SteppedRange" "Stmt.IfFalse" "Stmt.VarDecl" "Type.Generic" "Type.Pointer" "Var,Value..." "Var,Var,Text" "dynamic_cast" "expected '('" "expected ')'" "expected ':'" "expected '>'" "expected '@'" "generators\\" "int main() {" "json:helpers" "nativeinvoke" "no span view" "promotePlace" "return @(@);" "return @{0};" "return true;" "simse_listOf" "simse_resErr" "task->@ = @;" "template <@>" "thread_local" "type unknown" "using @ = @;" "    };\n}\n" " = <lambda>" " _sm_proto;" " machine{};" "--no-borrow" "--no-concat" "--no-escape" "--showAsync" "--verify-il" ".hasValue()" "/*machine*/" "@ = copy(@)" "@_yieldable" "Constructor" "DeclareInit" "Expr.Binary" "Expr.IntLit" "Expr.Lambda" "Expr.Member" "Expr.StrLit" "SetVar_Null" "SmallVector" "Stmt.Assign" "Stmt.IfTrue" "Stmt.Return" "Type.IntLit" "Unsupported" "Value,Label" "a void call" "auto @ = @;" "borrow+ @ @" "borrow- @ @" "borrow~ @ @" "const char*" "generators/" "initByValue" "json:source" "mergeLocals" "simse_resOk" "spanOfArray" "static_cast" "strBoolView" "tasksFinish" "threadJumps" "typeToCheck" "~?:;,()[]{}" "        \"" "*@ = @{@};" "--for-walk" "2147483647" "; at line " "> at line " "> closes <" "@ - line @" "@ = @ + 1;" "@ = @ + @;" "@ = cast @" "@* _sm_out" "@<@>::@(@)" "@_closure@" "Dictionary" "Expr.Deref" "Expr.Index" "Expr.Unary" "Expression" "Func<@(@)>" "ReturnVoid" "Stmt.Block" "Stmt.Break" "Stmt.Label" "Stmt.While" "Stmt.Yield" "Text,Value" "Type.Named" "Type.Yield" "__sm_catAt" "__sm_catC@" "_yieldable" "advance(@)" "bad escape" "const @& @" "const_cast" "deadLocals" "deadStores" "expression" "fmtStrWith" "foldBranch" "foldLabels" "iterValues" "plusAssign" "promoteFor" "prototypes" "requires (" "struct @ {" "tryAdvance" "        @" " <opaque>" " at line " "&@_invoke" "(@).get()" "(void*) @" "* _sm_out" "--prelude" "--profile" "--version" "/simse.md" "<![CDATA[" "@ = &@[@]" "@ = @ @ @" "@(cond=@)" "@.c_str()" "@.lambda@" "@: @:@: @" "@::~@() {" "@|~^%\x01" "CopyValue" "DataClass" "Expr.Call" "Expr.Copy" "Expr.Name" "FieldAddr" "GetStatic" "IndexAddr" "Ref<void>" "SetStatic" "Simse/1.0" "Stmt.Goto" "TypeAlias" "Var,Value" "__sm_catP" "_smResult" "_sm_ctor@" "_sm_destr" "_sm_index" "_sm_prop@" "co_return" "compareTo" "consteval" "constexpr" "constinit" "foldConst" "found '@'" "getTypeOf" "hoistSpan" "labels:  " "machine:@" "methods: " "namespace" "pool:    " "protected" "resources" "return @;" "spanOfStr" "statement" "strAddInt" "struct @;" "typealias" "types:   " "vars:    " "void @(@)" "    @ @;" "  (line " " <write>" "(@ <= 0)" "(@ >= 0)" "(@) -> @" "--module" ":static=" ":writes=" "@ (*)(@)" "@ = &@.@" "@ = @[@]" "@ @(@) {" "@.size()" "@:@:@: @" "@[@] = @" "Argument" "BinaryOp" "CallCtor" "CallVoid" "Expr.Ref" "Function" "GetField" "GetIndex" "Opt<@>()" "RawArray" "SetField" "SetIndex" "Var,Text" "_closure" "_fromInt" "_sm_base" "_sm_ctor" "_sm_expr" "_sm_item" "_sm_self" "_sm_span" "_sm_sret" "_sm_task" "_sm_walk" "_sm_when" "async! @" "captured" "char16_t" "char32_t" "closures" "co_await" "co_yield" "contains" "continue" "copyFrom" "decltype" "explicit" "hasValue" "includes" "isOfType" "lambda:@" "lowering" "moveFrom" "mutates:" "noexcept" "operator" "protocol" "refcount" "register" "requires" "template" "toString" "typename" "unsigned" "var @: @" "volatile" "    }\n" " = null" "(*@)[@]" "(*self)" "(*this)" "(@ < 0)" "(@ > 0)" "*@ = @;" "--tests" ":source" ":symbol" "@ = @.@" "@ = [@]" "@ @(@);" "@ @:@:@" "@(@, @)" "@* self" "@.@ = @" "@::~@()" "@<@>(@)" "@<@>{@}" "@?m@(@)" "@@.@(@)" "Declare" "Escapes" "Float32" "Float64" "IfFalse" "Stmt.If" "Storage" "StrView" "UnaryOp" "Unknown" "Var,Var" "_SmIter" "_invoke" "_proto_" "_res.md" "_sm_@_@" "_sm_arg" "_sm_for" "_sm_out" "_sm_stk" "advance" "alignas" "alignof" "char8_t" "codegen" "concept" "current" "default" "escape " "float:@" "foldAll" "forward" "fromInt" "goto @;" "import " "mutable" "mutates" "nullptr" "package" "println" "private" "profile" "rangeTo" "reached" "refused" "return " "return;" "setNone" "simse: " "src/rtl" "stamped" "statics" "strings" "support" "suspend" "typedef" "union {" "virtual" "wchar_t" "written" "xml: </" "&apos;" "&quot;" "(@[@])" "* self" "*@ = @" "--help" "--root" "<none>" "@ = &@" "@ = *@" "@ = @;" "@ = @@" "@ @(@)" "@ @{};" "@ self" "@() {}" "@(@) {" "@,  @@" "@::run" "Concat" "IfTrue" "Int @;" "Lambda" "Method" "Module" "RawPtr" "Ref<@>" "Return" "SetVar" "Str(@)" "_sm_cb" "_sm_f_" "_sm_sc" "always" "and_eq" "bitand" "bodies" "bool:@" "borrow" "branch" "calls " "char:@" "class " "delete" "double" "downTo" "driver" "dtor:@" "equals" "escape" "export" "extern" "fmtStr" "fn(@);" "friend" "hint: " "import" "inline" "module" "native" "not_eq" "oracle" "parent" "public" "quoted" "result" "return" "self->" "signed" "simse " "simse_" "sizeof" "spanOf" "static" "status" "struct" "switch" "this->" "toJson" "typeid" "unInit" "xml: <" "xor_eq" "};\n\n" "    @" " in <" " more" " self" "#text" "&amp;" "'\\''" "(@).@" ") -> " "0.1.0" ":emit" ":ret=" "@ + @" "@ = @" "@ @ @" "@(@);" "@@(@)" "@|@|@" "Array" "Clean" "Deref" "Error" "Int16" "Int32" "Int64" "LTend" "LYend" "Label" "Local" "PList" "PtrOf" "Range" "Store" "Types" "Value" "\")\n" "\",\n" "\"@\"" "\n// " "_sm_f" "_sm_h" "_sm_i" "_task" "_type" "async" "atPtr" "atan2" "bitor" "break" "catch" "class" "compl" "const" "count" "error" "false" "float" "floor" "fresh" "getAs" "goto " "grows" "int:@" "log10" "noIL:" "or_eq" "parse" "print" "round" "short" "str:@" "taken" "task:" "throw" "toInt" "types" "union" "until" "using" "value" "void*" "while" "yield" "}\n\n" "~@();" "    " " && " " {\n" "&gt;" "&lt;" "(!@)" "()\n" "(*@)" "*(@)" "-0.0" ".ptr" "/>\n" "<!--" "@ @;" "@# @" "@(@)" "@, @" "@: @" "@::@" "@<@>" "@[@]" "@{@}" "Addr" "Bool" "Call" "Cast" "Char" "Enum" "Goto" "Int8" "List" "None" "Pack" "Span" "Task" "Temp" "Test" "Text" "Type" "Unit" "\"\"" "\\\"" "\\\\" "\n\n" "\n\r" "_sm_" "acos" "apos" "asin" "atan" "auto" "bool" "case" "cbrt" "ceil" "char" "copy" "cosh" "data" "else" "enum" "fn:@" "from" "fun " "get<" "goto" "init" "isOk" "iter" "json" "log2" "long" "loop" "main" "none" "ns@_" "null" "plus" "quot" "self" "sema" "set<" "sinh" "size" "some" "sqrt" "step" "tanh" "text" "them" "this" "true" "void" "when" "   " " = " " \t" " | " "!in" "'@'" "(@)" ")  " "-->" ".kt" ".md" "// " "0.0" "1.0" "; +" "<<=" "=\"" ">>=" ">\n" "@ @" "@#@" "@.@" "@/@" "@:@" "@_@" "@|@" "Box" "Int" "Opt" "Res" "Str" "Var" "\\n" "\\r" "\\t" "]]>" "```" "abs" "all" "amp" "and" "asm" "cos" "cpp" "err" "exp" "for" "fun" "gen" "get" "int" "len" "log" "new" "not" "pow" "ptr" "ref" "res" "rtl" "set" "sin" "tan" "try" "val" "var" "xor" "|p:" "|s:" "}\n" "  " " {" "!=" "# " "#X" "#x" "%=" "&&" "&=" "'@" ");" "*=" "*?" "++" "+=" ", " "--" "-=" "->" "-h" "-o" ".." ".0" "/=" "0." ": " "::" ":;" "; " "<!" "</" "<<" "<=" "<?" "==" ">=" ">>" "?>" "?L" "?m" "?p" "?t" "?v" "@*" "@;" "LT" "LY" "Sm" "\"" "\\" "\n" "\t" "^=" "_n" "_v" "an" "do" "gt" "if" "il" "in" "is" "it" "kt" "lt" "ns" "ok" "or" "to" "us" "|#" "|=" "|g" "||" "};" " " "!" "#" "%" "&" "'" "(" ")" "*" "+" "," "-" "." "/" "0" "1" ":" ";" "<" "=" ">" "?" "@" "E" "F" "L" "P" "R" "T" "Y" "[" "]" "^" "_" "`" "a" "e" "u" "x" "{" "|" "}" "" 
+    ": %lld calls\\n\", kMethodNames[nodes[id].body],\n                        (long long) nodes[id].total, (long long) nodes[id].calls);\n                reportNode(out, id, depth + 1);\n            }\n        }\n\n        // The two summaries: one row per body, summed over every path it ran on - the\n        // inclusive total, and the self time (each node's total minus what its children\n        // covered: the time the body itself carried). Biggest 50 of each, in order; a body\n        // the run never entered has no calls and is not listed.\n        void reportTopLists(FILE *out) {\n            Int methodCount = 0;\n            for (Int i = 1; i < nodes.size(); i++) {\n                if (nodes[i].body + 1 > methodCount) {\n                    methodCount = nodes[i].body + 1;\n                }\n            }\n            List<Int64> totals;\n            List<Int64> selfs;\n            List<Int64> calls;\n            for (Int i = 0; i < methodCount; i++) {\n                totals.push_back(0);\n                selfs.push_back(0);\n                calls.push_back(0);\n            }\n            for (Int i = 1; i < nodes.size(); i++) {\n                Int body = nodes[i].body;\n                Int64 childrenTotal = 0;\n                for (Int c = 0; c < nodes[i].children.size(); c++) {\n                    childrenTotal = childrenTotal + nodes[nodes[i].children[c]].total;\n                }\n                totals[body] = totals[body] + nodes[i].total;\n                selfs[body] = selfs[body] + nodes[i].total - childrenTotal;\n                calls[body] = calls[body] + nodes[i].calls;\n            }\n            reportTop(out, \"total\", totals, calls, methodCount);\n            reportTop(out, \"self\", selfs, calls, methodCount);\n        }\n\n        void reportTop(FILE *out, const char *label, List<Int64> &values, List<Int64> &calls, Int methodCount) {\n            Int limit = 50;\n            if (methodCount < limit) {\n                limit = methodCount;\n            }\n            List<Bool> used;\n            for (Int i = 0; i < methodCount; i++) {\n                used.push_back(false);\n            }\n            fprintf(out, \"top %d methods by %s:\\n\", (int) limit, label);\n            Int shown = 0;\n            for (Int k = 0; k < limit; k++) {\n                Int best = -1;\n                for (Int i = 0; i < methodCount; i++) {\n                    if (used[i] || calls[i] == 0) {\n                        continue;\n                    }\n                    if (best < 0 || values[i] > values[best]) {\n                        best = i;\n                    }\n                }\n                if (best < 0) {\n                    break;\n                }\n                used[best] = true;\n                shown = shown + 1;\n                fprintf(out, \"%3d. %-52s %12lld " "\n// Resolves 'symbol' from 'library', loading the library once and caching the handle (a small\n// fixed table: a program names a handful of libraries at most). A missing library or symbol\n// answers null, which the thunk turns into the declaration's default value rather than a\n// crash. The handle is the loader's own (a FARPROC on Windows, a void* from dlsym elsewhere);\n// the thunk casts the result to the declaration's function-pointer type, which is the one\n// object-pointer-to-function-pointer conversion the language cannot spell.\n    inline void * __sm_nativeResolve (const char * library, const char* symbol) {\n        struct Entry {\n            const char * library;\n            void * module;\n        };\n        static Entry table[16];\n        static int count = 0;\n        void * module = nullptr;\n        for (int i = 0; i < count; i++) {\n        if (std::strcmp(table[i].library, library) == 0) {\n            module = table[i].module;\n            break;\n        }\n    }\n        if (module == nullptr) {\n            #ifdef _WIN32\n                    module = (void *)::LoadLibraryA(library);\n            #else\n            module = ::dlopen(library, RTLD_NOW | RTLD_LOCAL);\n            if (module == nullptr) {\n                // The macOS spelling of the same runtime library: a declaration that\n                // names the Linux SONAME (\"libsqlite3.so.0\") loads there as\n                // \"libsqlite3.dylib\". Derived from the name, so one declaration serves\n                // both, and a name that never held \".so\" is tried as written only.\n                const char* so = std::strstr(library, \".so\");\n                if (so != nullptr) {\n                    char dylib[256];\n                    int head = (int)(so - library);\n                    if (head > 0 && head < 248) {\n                        std::memcpy(dylib, library, (size_t)head);\n                        std::memcpy(dylib + head, \".dylib\", 7);\n                        module = ::dlopen(dylib, RTLD_NOW | RTLD_LOCAL);\n                    }\n                }\n            }\n            #endif\n            if (module != nullptr && count < 16) {\n                table[count].library = library;\n                table[count].module = module;\n                count++;\n            }\n        }\n        if (module == nullptr) {\n            return nullptr;\n        }\n        #ifdef _WIN32\n            return (void *)::GetProcAddress((HMODULE) module, symbol);\n        #else\n        return ::dlsym(module, symbol);\n        #endif\n    }\n    " "() - start;\n            nodes[node].total = nodes[node].total + elapsed;\n            stack.pop_back();\n        }\n\n        // The report, to the profile file: the two top-50 summaries first (every body\n        // aggregated over all its paths, by inclusive total and by self time), then the call\n        // tree. A node is one exact stack, so a child's total is time inside its line's, and\n        // the file needs no sharing rules: nothing is unfolded twice.\n        void report() {\n            FILE *out = stderr;\n            if (kProfileFile[0] != 0 && kProfileFile[0] != '-') {\n                FILE *opened = fopen(kProfileFile, \"w\");\n                if (opened != NULL) out = opened;\n            }\n            reportTopLists(out);\n            fprintf(out, \"tree:\\n\");\n            reportNode(out, 0, 0);\n            if (out != stderr) fclose(out);\n        }\n\n    private:\n        List<CallNode> nodes;\n        Dictionary<Int64, Int> nodeOf;\n        List<Int> stack;\n\n        void reportNode(FILE *out, Int node, Int depth) {\n            if (depth > 256) {\n                return;\n            }\n            List<Int> kids;\n            for (Int i = 0; i < nodes[node].children.size(); i++) {\n                kids.push_back(nodes[node].children[i]);\n            }\n            Int n = kids.size();\n            for (Int i = 0; i < n; i++) {\n                Int best = i;\n                for (Int j = i + 1; j < n; j++) {\n                    if (nodes[kids[j]].total > nodes[kids[best]].total) {\n                        best = j;\n                    }\n                }\n                if (best != i) {\n                    Int tmp = kids[i];\n                    kids[i] = kids[best];\n                    kids[best] = tmp;\n                }\n            }\n            for (Int i = 0; i < n; i++) {\n                Int id = kids[i];\n                for (Int d = 1; d < depth; d++) {\n                    fputc(' ', out);\n                }\n                if (depth > 0) {\n                    fputc('+', out);\n                }\n                fprintf(out, \"%s():%lld " "\";\n\n    class ProfileApp;\n\n    // One body entry: pushes the node it lands on, and banks the elapsed time there when\n    // the body leaves.\n    class ProfileScope {\n    public:\n        ProfileScope(Int index, ProfileApp *app);\n        ProfileScope(const ProfileScope &) = delete;\n        ProfileScope &operator=(const ProfileScope &) = delete;\n        ~ProfileScope();\n\n    private:\n        Int node_;\n        ProfileApp *app_;\n        Int64 start_;\n    };\n\n    class ProfileApp {\n    public:\n        ProfileApp() {\n            // Node 0 is the root: the stack outside main. It has no body and no line.\n            nodes.push_back(CallNode());\n        }\n\n        ProfileScope measure(Int index) {\n            return ProfileScope(index, this);\n        }\n\n        // Answers the node this entry lands on: the node of the stack as it is before this\n        // body is pushed, for this body - created on first sight. Two call sites of a body\n        // are two nodes, because they arrive through two stacks.\n        Int enter(Int index) {\n            Int parent = 0;\n            if (stack.size() > 0) {\n                parent = stack.back();\n            }\n            Int64 key = ((Int64) parent << 32) | (Int64) index;\n            Int *found = nodeOf.valuePtr(key);\n            Int node = 0;\n            if (found == nullptr) {\n                node = (Int) nodes.size();\n                nodes.push_back(CallNode());\n                nodes[node].body = index;\n                nodeOf.insert_or_assign(key, node);\n                nodes[parent].children.push_back(node);\n            } else {\n                node = *found;\n            }\n            nodes[node].calls = nodes[node].calls + 1;\n            stack.push_back(node);\n            return node;\n        }\n\n        void leave(Int node, Int64 start) {\n            Int64 elapsed = " "#include <cstdio>\n\n// ---- profiling (--profile) ------------------------------------------------\n// Every emitted body starts with a profileApp.measure(<index>) whose constructor counts the\n// entry and whose destructor banks the elapsed time; the report prints when the program\n// leaves. The index is a compile-time constant and the names are the table of constants\n// below, so a measurement is one array index and no string compare. An entry lands on a\n// *node* of a call tree: a node is one exact call stack - the pair (the stack it was reached\n// through, the body) - so two call sites of one body are two nodes, and a node's totals are\n// exactly the calls that reached it. The report prints the two top-50 summaries (by\n// inclusive total, by self time), then every node's children beneath it, largest total\n// first: a child is time inside its own line, never more.\nnamespace simse_profiling {\n    // One node of the call tree: the body that ran, the path's inclusive totals, and the\n    // nodes created under it. The ordinal of a node stands for the whole stack that reaches\n    // it, so a child is keyed by (parent ordinal, body).\n    struct CallNode {\n        Int body;\n        Int64 total;\n        Int64 calls;\n        List<Int> children;\n        CallNode() : body(0), total(0), calls(0) {}\n    };\n\n    // Index -> name, by the same constant measure receives; defined with the bodies.\n    extern const char *const kMethodNames[];\n\n    // Where the tree goes when the program leaves (--profile-file, default\n    // simse_profile.txt; a lone '-' keeps it on stderr).\n    static const char *const kProfileFile = \"" "\n// NativeInvoke (impl_specs/native-interop.md): the shared-library loader a\n// declaration with the SmGen(\"native\", ...) attribute binds its symbol with. Windows loads through\n// windows.h's LoadLibraryA/GetProcAddress, everywhere else through dlfcn.h's\n// dlopen/dlsym; either way the lookup is at run time rather than a link-time\n// import, so the program links nothing.\n    #ifdef _WIN32\n    #ifndef WIN32_LEAN_AND_MEAN\n    #define WIN32_LEAN_AND_MEAN\n    #endif\n    #ifndef NOMINMAX\n    #define NOMINMAX\n    #endif\n    #include<windows.h>\n    #else\n    #include<dlfcn.h>\n    #endif\n    #include<cstring>\n    " "();\n        node_ = app_->enter(index);\n    }\n\n    ProfileScope::~ProfileScope() {\n        app_->leave(node_, start_);\n    }\n}\n\nnamespace {\n    simse_profiling::ProfileApp profileApp;\n\n    // The tree, when the program leaves: a static outlives every automatic scope, so this\n    // runs after main returned - whichever return it took.\n    struct ProfileReport {\n        ~ProfileReport() { profileApp.report(); }\n    } profileReport;\n}\n\n" "usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]" ": %8lld calls\\n\", (int) shown, kMethodNames[best],\n                        (long long) values[best], (long long) calls[best]);\n            }\n            fprintf(out, \"\\n\");\n        }\n    };\n\n    ProfileScope::ProfileScope(Int index, ProfileApp *app) : node_(0), app_(app) {\n        start_ = " "ambiguous call of '@': a lambda argument fits a declaration taking a callable and one taking a plain value (C++ would silently take the plain one); pass the type arguments explicitly ('@<...>(...)')" "'@' takes a counted reference ('&@') and the argument is a raw pointer: a pointer cannot become a reference in place - make a reference variable one line before the call (var ref: &@ = &value)" "invalid interpolation string: `@(` must hold one name and be closed by `)` (`@(name)`); for a literal `@`, write it in a \"...\" string or in a raw string that does not interpolate" "invalid interpolation string: `@` must be followed by a name (`@name`) or `@(name)`; for a literal `@`, write it in a \"...\" string or in a raw string that does not interpolate" "json: field '@' of '@' is not a data class or a scalar (a generated serializer for a generic or pointer field is not implemented yet)" "a `for` iterates a machine (`..T`) or a type with a `|`, and | has neither; iterate a container with `while` and an index" "the lambda parameter '@' has no type: annotate it (e.g. '@: T') or use the lambda where a callable type expects one" "suspend: a body-less `suspend` declaration has no lowering yet (the leaves arrive with the file and socket steps)" "cannot infer @@ of '@': no argument names @ (a callable argument does not); pass @ explicitly ('@<...>(...)')" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' returns a value the suite discards)" "// Generated by the Simse compiler. Do not edit.\n#include \"src/rtl/simse.hpp\"\n#include <type_traits>\n\n" "suspend: a body that also yields is not supported (a `for` machine is a local and cannot cross a suspension)" "unsupported: construct a union class in a 'var'/'val' declaration ('var x = U(...)') or as 'return (value)'" "'@' is not an operator: 'get', 'set', 'compareTo', 'equals', 'plus' and 'plusAssign' are the operators" "yield: a `this` parameter cannot be a field; write the receiver before the name (`fun T.name`) instead" "invalid interpolation string: a dollar-brace item must be closed by a brace (`one expression` inside)" "static_assert(sizeof(__sm_stringPool) - 1 == @, \"the string pool and its length index disagree\");" "'@' is a prelude type: give the declaration another name (the prelude's types are emitted by name)" "a lambda cannot reach `this` yet: a lambda captures by value, and reference captures are deferred" "internal: the IL verifier found @ problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)" "suspend: a `for` over a machine cannot cross a suspension; collect the values into a `List` first" "`!!` inside a lambda propagates into the lambda's own result, and this parameter's type has none" "construct a union class in a 'var'/'val' declaration ('var x = U(...)') or as 'return (value)'" "resourcesInstall(__sm_stringTable, __sm_stringCount, __sm_resourceIndex, __sm_resourceCount);" "@:@:@: duplicate test name '@' (packages '@' and '@'; the suite imports both, so rename one)" "'@' is not a type parameter of this declaration; a protocol constraint names one of its own" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' takes parameters)" "'set' is not declared for this receiver: an index write needs 'operator set(index, value)'" "verify-il: '@' line @: '@' is read where no write reaches it on every path - first after @" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' has a receiver)" "// them into the program's `Resources` table (`resourcesInstall`, src/rtl/resources.kt)." "unsupported: no protocol of '@' declares '@'; add it to a protocol in the 'when' clause" "'@' has an unInit: hold it by '*@' or '&@' - a value copy would run its destructor too" "'@' is constrained by both '@' and '@', which declare '@': the call would be ambiguous" "Generated C++:may name one of its symbols itself. (`filestream` moved on with the type" "case @::@: ::new ((void *) &this->@) @(std::move(other.@)); this->_type = @::@; break;" "the receiver protocol '@' names its machine; pass its @ yielded argument(s) ('@<...>')" "protocol '@': the receiver must be the first type parameter ('fun <@> @.method(...)')" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' is generic)" "|:|:|: an @Test function is a plain Unit function with no parameters ('|' is suspend)" "unInit is a type's destructor: it is not called - the value's last owner destroys it" "unsupported: '@' on type parameter '@' needs a protocol: 'fun f<@>(...) when @: P'" "// string-table indices, key then value; the generated initialization pass builds" "// File-level static storage (specs/statics.md): initialized before main's body." "'@' is a ref class: build it as '&@(...)' - a ref class is held by '&@' or '*@'" "// series (offsets as deltas, then lengths), each as what to subtract from the" "Generated C++:the C runtime's `system` (`_popen` where the output is captured)" "`!!` propagates a failure, and this function returns nothing to propagate into" "json: the json:helpers resource is missing (a section of modules/json/_res.md)" "legend: async! is declared suspend, async is inferred from the callee it shows" "native: '|' names no library (@SmGen(\"native\", \"<library>\", \"<symbol>\"))" "// The resources the compiler read from `_res.md` files (specs/resources.md):" "native: '@' (@) generates the thunk '@' with a different binding - rename one" "suspend: the body nests deeper than the lowering allows (a cycle in the AST?)" "// The program's string literals: one pool, and two run-length encoded index" "the base chain of '@' reaches '@', which is not in scope: import its package" "case @::@: ::new ((void *) &this->@) @(other.@); this->_type = @::@; break;" "inline Bool operator!=(const @* self, @ tag) { return self->_type != tag; }" "inline Bool operator==(const @* self, @ tag) { return self->_type == tag; }" "inline Bool operator!=(const @& self, @ tag) { return self._type != tag; }" "inline Bool operator==(const @& self, @ tag) { return self._type == tag; }" "`!!` propagates a failure, so the enclosing function must return `Res<T>`" "`!!` must be the whole right-hand side of a `val`/`var`, an assignment, " "this index has no 'operator set(index, value)': an index write needs one" "    if (this) {\n        return \"true\"\n    }\n    return \"false\"\n" "invalid interpolation string: no separator byte is free in the template" "namespace simse_profiling {\n    const char *const kMethodNames[] = {\n" "an expression body needs the return type spelled (`fun f(): T = expr`)" "forWalk before file=@ stmtsName=@ containerName=@ kids=@ init=@ wrap=@" "invalid interpolation string: a dollar-brace item holds one expression" "suspend: a `return` of a suspension in a function that answers nothing" "'@' is a union class: match its arms with when, do not destructure it" "fixpoint: @ trusted, @ signatures, @ provenance, @ statics, @ blocked" "simse_strTableDecode(__sm_stringPool, starts, lens, __sm_stringTable," "'@' declares unInit: a class with a destructor must be a 'ref class'" "'@' is not a type in scope: import its package or check the spelling" "Generated C++:POSIX packs it in a wait status). The section is `emit" "'@' does not satisfy protocol '@': no '@' matching '@' is in scope" "simse_strTableExpand(__sm_stringStarts, starts, __sm_stringCount);" "union class '@': 'None' is the tag's empty state; rename the field" "a call of '@' with @ argument(s) where its record says @ - line @" "'@' cannot be a base: it declares 'unInit', so it is handle-only" "'@.@' would replace '@.@': overriding is not part of inheritance" "'@' is not destructurable: the pattern needs a data class value" "a `for (*x in m)` needs an `iter`, and a machine yields values " "types are not compatible: '@' takes '@' and the argument is '@'" "union class '@': '_type' is the tag's storage; rename the field" "simse_strTableExpand(__sm_stringLens, lens, __sm_stringCount);" "suspend: an extension function's receiver is not supported yet" "the lambda's parameter '@' is @, the callable position takes @" "Generated C++:marker (`@SmGen(\"cpp\")`, specs/attributes.md)" "assign to a variable, a field, an index, or through a pointer" "expected the receiver of the protocol's method ('T.toString')" "forWalk after file=@ realName=@ containerName=@ kids=@ init=@" "reached`, so a program that never fetches carries none of it." "unsupported: no symbol for the implementation of protocol '@'" "gzip: the deflate distance goes past the start of the output" "json: two data classes are named '@'; a serializer needs one" "suspend: a suspension's callee must be a plain function name" "the lambda's body answers @, the callable position answers @" "union class '@': '@' is a generated member; rename the field" "zip: no end-of-central-directory record (not a zip archive?)" "'@' cannot be a base: a base class takes no type parameters" "Generated C++:type* whose layout only C++ can express (`std" "gzip: the compression level must be 1 (fastest) to 9 (best)" "pointer root: loop not immobile (grows call or deref write)" "suspend: a generic suspending function is not supported yet" "the slot '@' has neither a type nor an initializer - line @" "'@' is declared with @ value parameter(s) on this receiver" "--tests found no @Test function among the compiled modules" "internal: the body of '@' is not expressible in the IL (@)" "no source for @SmGen(\"kt\", \"|\") (needs the resource |)" "promoteFor @ -> iter (deep element, read-only body) file=@" "suspend: a `main(args)` that suspends is not supported yet" "unknown protocol '@': declare it with 'protocol @ fun ...'" "    static Fn fn = (Fn) __sm_nativeResolve(\"@\", \"@\");" "'@' cannot derive from '@': only a plain 'data class' can" "native: '@' has a parameter type the generator cannot map" "protocol '@': the receiver must name the implemented type" "unsupported: namespaced symbol '@' needs a global wrapper" "forWalk unstable stmt@ @ file=@ line=@ template=@ root=@" "typed single-use temporaries: @, inlined at their use: @" "cannot resolve import '@': no file declares package '@'" "std::memcpy(@, strBoolView(@).ptr, strBoolView(@).len);" "// previous value; strtable.hpp has the stream format." "construct it (Point(1, 2)) or name a value of the type" "gzip: unsupported compression method (only deflate, 8)" "native: '@' has a return type the generator cannot map" "an operator function needs a receiver: 'fun T.@(...)'" "json: the generic data class '@' is not supported yet" "static Span<Char> __sm_stringTable[__sm_stringCount];" "suspend: the local '@' has no type to make a field of" "verify-il: '@' carries @ unwritten read(s) of its own" "'@' declares unInit twice: a type has one destructor" "a jump to '@', which the body never defines - line @" "a method whose C++ is generated must not have a body" "a value operand neither in the frame nor in the pool" "name the protocol before 'fun' or after it, not both" "unsupported: a lambda outside a closure construction" "'@' already has a field '@' (inherited or declared)" "'@' cannot be a base: only a plain 'data class' can" "json: '@' is not a data class or a supported scalar" "suspend: an extension function is not supported yet" "unsupported: a machine's type has no class to spell" "unsupported: generated parameter '@' without a type" "yield: a `for` over a machine cannot cross a yield " "yield: the local '@' has no type to make a field of" "(the machine a call creates has no type to make a " "a `>` closer ran into `=`: write a space before it" "attribute arguments are string or integer literals" "internal: a closure class could not be written (@)" "rather than places: iterate it with `for (x in m)`" "resources @ section group(s) from the module roots" "the emitter must not generate one. `filestreamhpp`" "the four operations a signed `Int64` cannot answer" "unsupported: generic-qualified expression '@<...>'" "field of); collect the values into a `List` first" "gzip: the stream is too short to be a gzip member" "zip: the central directory is outside the archive" "@(@&& other) noexcept { this->moveFrom(other); }" "bind the value to a local, or drop the statement" "suspend: a `this` parameter is not supported yet" "the base of '@' must be a data class; '@' is not" "union class '@' generates '@': rename the method" "unsupported: typealias '@' without a target type" "'when' matches a value or 'else', not a pattern" "expected 'TypeParameter: Protocol' after 'when'" "expected 'fun' or an attribute after 'operator'" "isOfType(simse_addressOf(@), SmOptTypes::Value)" "the argument is @ @ and the parameter wants @ @" "the generic class '@' is not destructurable yet" "union class '@': the argument's type is unknown" "expected 'fun' or an attribute after 'suspend'" "makeRef<std::remove_cvref_t<decltype((@))>>(@)" "union class '@' has no arm '@'; the arms are @" "expected 'fun' or an attribute after 'borrow'" "the value is @ @ and the function returns @ @" "@(const @& other) { this->copyFrom(other); }" "Generated C++:is `UInt64`'s unsigned surface" "gzip: not a gzip stream (the magic is 1f 8b)" "pattern '@' has @ elements, '@' has @ fields" "the base chain of '@' is a cycle through '@'" "xml: content after the root element at line " "    out.append('\"')\n    out.append(':')\n" "`|` stands on its own as a statement (`i|`)" "a concatenation into a slot with no storage" "a protocol declares a signature, not a body" "bind it (val p = Point(1, 2)) or pass it on" "data class '@' expects @ field(s) but got @" "gzip: the header ends inside an extra field" "inline @ @(Int value) { return (@) value; }" "no overload of '@' takes @ type argument(s)" "simse_spanOfStr(simse_addressOf((@).get()))" "zip: the archive is empty or cannot be read" "'@' is a C++ keyword; give it another name" "; only stored (0) and deflate (8) are read" "gzip: the CRC32 does not match the trailer" "gzip: the header ends inside the file name" "simse: --diagnostics requires a topic list" "zip: the entry name is not safe to write: " "an index write with no operator arguments" "auto __smProfile = profileApp.measure(@);" "case @::@: simse_destroy(this->@); break;" "forWalk refuse @ file=@ line=@ template=@" "gzip: invalid deflate literal/length code" "gzip: the ISIZE does not match the output" "unsupported: '..' without an element type" "unsupported: parameter '@' without a type" "zip: a malformed central directory record" "    out.append('}')\n    return out\n}\n" "    return jsonQuoted(this.toString())\n" "'@' expects @ type argument(s) but got @" "::new ((void *) &@) @(std::move(value));" "gzip: the header ends inside the comment" "protocol '@': parameter '@' needs a type" "static const Int __sm_resourceCount = @;" "union class '@' has no field of type '@'" "xml: the processing instruction at line " " is a Zip64 one, which is not supported" "'else' must be the last arm of a 'when'" "@return simse_closureFunc<@>(@, *this);" "gzip: the reserved header flags are set" "reinterpret_cast<@>(simse_addressOf(@))" "static const @ __sm_stringStarts[] = @;" "static struct __SmStringTableInitType {" "sync @ declarations reach no suspension" "union class '@' takes at most one value" "unsupported: Opt-vs-null comparison '@'" "zip: the central directory is truncated" "`!!` is not allowed inside a condition" "an '@' with too many operands - line @" "an expression statement must be a call" "an initializer with no expression form" "expected 'class' or 'fun' after 'data'" "gzip: invalid deflate code-length code" "no overload of '@' takes @ argument(s)" "reached`, so a program that never runs" "static const Int __sm_stringCount = @;" "suspend: the parameter '@' has no type" "task->loop = &simse_tasks::taskLoop();" "template <Bool SmManaged, @> struct @;" "the value is @ @ and the target is @ @" "a body-less method needs an attribute" "an '@' with too few operands - line @" "simse: --profile-file requires a path" "static const @ __sm_stringLens[] = @;" "static const char __sm_stringPool[] =" "unInit: the receiver has no type name" "unsupported: field '@' without a type" "writes a field, an index or a pointer" "zip: Zip64 archives are not supported" "zip: cannot create the output folder " "'@' is never closed: expected '@', @" "a base class takes no type arguments" "constructor call with no destination" "internal: task field '@' has no type" "simse_argIndex = simse_argIndex + 1;" "static Int __sm_resourceIndex[] = @;" "the closest declared function is '@'" "xml: expected '>' after the '/' of <" "yield: the parameter '@' has no type" "'@' is declared with @ parameter(s)" "'when' can have only one 'else' arm" "a concatenation in a value position" "a concatenation with no destination" "gzip: invalid deflate distance code" "simse_spanOfStr(simse_addressOf(@))" "std::memcpy(@, @.data(), @.size());" "structured statement reached the IL" "@ function(s) on the emission list" "@& operator=(@&& other) noexcept {" "Bool tryAdvance(@* self, @* out) {" "bind it (val p: *T = h.getAs<T>())" "gzip: invalid deflate code lengths" "return self->_type == typeToCheck;" "rewrote @ declaration signature(s)" "the slot '@' has no type to assign" "xml: the document holds no element" "zip: cannot create the folder for " "a method operand out of the table" "expected 'fun' after an attribute" "fn @ after linFinishForEmission @" "fn @: emitting, body stages begin" "gzip: invalid deflate code counts" "gzip: invalid deflate length code" "gzip: invalid stored block length" "promotePlace @ -> *(place) file=@" "template <@> struct @<false, @> {" "unsupported: main with parameters" "    println(\"1 test passed\")\n" "'set' takes an index and a value" "@(@, Str(argv[simse_argIndex]));" "a label operand out of the table" "an op with no signature - line @" "borrow- @ C++ calls it (prelude)" "fn @ after linLowerForEmission @" "gzip: invalid deflate block type" "no pointer wrap for the receiver" "simse: --prelude requires a path" "template <@> struct @<true, @> {" "xml: an attribute value at line " "yield: the field '@' has no type" "'get' takes one index parameter" "a slot operand out of the frame" "a type operand out of the table" "hoistSpan @ -> @ bound @ file=@" "int main(int argc, char** argv)" "receiver-neither-range-nor-span" "simse: --module requires a path" "simse_rc = (int) simse_root->@;" "the base class is already named" "the block does not only read it" "the closest visible type is '@'" "the type '@' is reached through" "void copyFrom(const @& other) {" "while (simse_argIndex < argc) {" "~@() { this->destroyActive(); }" "@ name(s) reached for emission" "@& operator=(const @& other) {" "@:@: Unexpected character: '@'" "Generated C++:section is `emit" "a text operand out of the pool" "a twin return with no argument" "expected '->' in function type" "expected 'class' after 'union'" "expected 'package' declaration" "gzip: the trailer is truncated" "reinterpret_cast<@>((@).get())" "storage not stable in the loop" "struct @ : simse_tasks::Task {" "the construction needs a place" "zip: cannot create the folder " "    return jsonQuoted(this)\n" "Int starts[__sm_stringCount];" "a label with no name - line @" "a static write with no target" "a twin return with no payload" "enum value must be an integer" "gzip: the header is truncated" "json: trailing text at byte |" "simse: --root requires a path" "simse_tasksStart(simse_root);" "type name in a value position" "unInit: no declaration of '@'" "xml: bad character reference " "xml: expected a name at line " "    return this.toString()\n" "a concatenation with no part" "gzip: truncated deflate data" "template, receiver or static" "the cast needs a place to go" "the shell, one wait, and the" "unknown source generator '@'" "xml: a quoted value at line " "'@' cannot be expressed yet" "'@' takes the other operand" "@ = @ + strBoolView(@).len;" "@ = simse_str_data(&@) + @;" "@ refuse @: @ file=@ line=@" "Int lens[__sm_stringCount];" "__SmStringTableInitType() {" "expected method declaration" "nothing follows the binding" "place root not a plain name" "the capture '@' has no type" "verify-il: '@': @ - after @" "    if (fn == nullptr) {\n" " does not match the record" "!the walk did not settle:0" "--showLinearRepresentation" "@ task function(s) colored" "List<Str> @ = List<Str>();" "a cast with no destination" "a cast with no target type" "a field write with no name" "a type name is not a value" "compound assignment target" "emitting @ input module(s)" "fn @ after semInferTypes @" "if (self->_type == @::@) {" "initializer is not a place" "self->@(std::move(value));" "simse: prelude not found: " "simse_println((@), stdout)" "string table: @ literal(s)" "unInit takes no parameters" "void simse_initStatics() {" "xml: expected '>' after </" " bytes, not the recorded " " uses compression method " "'continue' outside a loop" "@* simse_root = (@*) @();" "a part of a concatenation" "analyzed, @ diagnostic(s)" "duplicate declaration '@'" "element binding not found" "expected lambda parameter" "found the end of the file" "found the end of the line" "generated kt.kt @ decl(s)" "or a statement of its own" "simse: -o requires a path" "the target is not a place" "void moveFrom(@& other) {" "wrote @ (@ bytes) in @ ms" "xml: expected '<', found " "xml: the comment at line " "zip: the local header of " "    operator @() const {" "    var out: Str = \"{\"" "a jump with no condition" "cannot assign to val '@'" "expected 'class' after '" "expected a protocol name" "index read under a deref" "simse_print((@), stdout)" "unsupported: call target" "    out.appendStr(this." " is outside the archive" "@ = simse_str_data(&@);" "a store with no pointer" "expected 'val' or 'var'" "expected parameter name" "hoistSpan @ -> @ file=@" "int simse_argIndex = 1;" "return ((@*) _sm_h)->@;" "simse_addressOf(Str(@))" "the reference promotion" "unexpected end of input" "writes a file-level var" "} __sm_stringTableInit;" "    out.append('\"')\n" "    println(\"running " " never closes with ';'" "'break' outside a loop" "@ = strCountDigits(@);" "`FileStream`, the open" "a cast with no operand" "a closure with no body" "a declare with no slot" "a return with no value" "a write with no target" "duplicate protocol '@'" "fn @ @ op(s) extracted" "reinterpret_cast<@>(@)" "simse_root->release();" "switch (other._type) {" "switch (this->_type) {" "this->_type = @::None;" "this->copyFrom(other);" "this->destroyActive();" "this->moveFrom(other);" "unInit returns nothing" "void destroyActive() {" "    out.append(',')\n" "*out = self->current;" "@ = std::move(value);" "a call with no callee" "amalgamation: @ bytes" "analyzing @ module(s)" "condition-not-advance" "counter-slot-mismatch" "expected a string key" "fn @ lowers as a task" "fun @.toJson(): Str {" "if (!advance(self)) {" "if (this != &other) {" "receiver-type-unknown" "return (RawPtr) task;" "simse_tasksRunLoop();" "spanFor @ -> @ file=@" "std::memcpy(@, @, @);" "xml: unknown entity &" "    out.appendStr(\"" "  (declared suspend)" "' takes no arguments" "<generated>/tests.kt" "> lacks '=' at line " "@ = the address of @" "Var,Text,Value,Value" "a function marked '@" "a jump with no label" "a label with no name" "an unsupported shape" "binding type unknown" "body-empty-or-yields" "counter-slot-missing" "element-type-unknown" "expected declaration" "expression statement" "if (_type == @::@) {" "machine-type-unknown" "simse: cannot write " "simse_initStatics();" "struct @ : @<@, @> {" "unknown function '@'" "unsupported type '@'" "void run() override;" "xml: an '&' at line " "--when-copy-subject" "@ @(RawPtr _sm_h) {" "@ has no member '@'" "@ has no method '@'" "Var,Method,Value..." "__sm_stringTable[@]" "callee-not-a-member" "element is not deep" "enum class @ { @ };" "expected ',' or ']'" "expected ',' or '}'" "expected enum value" "expected expression" "fun main(): Int {\n" "machine.branch = 0;" "prelude @ @ decl(s)" "return self->_type;" "static_cast<Int>(@)" "strAddInt(@, @, @);" "the instruction '@'" "the pure-call reuse" "the receiver of '@'" "unterminated object" "unterminated string" "xml: the CDATA in <" " tests passed\")\n" "' marks a function" "--no-when-dispatch" "@ _type = @::None;" "@(@,init=@,kids=@)" "@* task = new @();" "__sm_stringCount);" "an argument of '@'" "bad unicode escape" "return Str(fn(@));" "simse_addressOf(@)" "simse_spanOfStr(@)" "span-unstable-body" "strBoolView(@).len" "tasksReleaseHandle" "unterminated array" "zip: cannot write " "zip: the CRC32 of " "    using Fn = @;" "'@' must answer @" "--when-first-char" "<generated>/kt.kt" "> opened at line " "@ = @ + @.size();" "@ type(s) emitted" "Var,Type,Value..." "[diagnostics:@] @" "assignment target" "body-prefix-shape" "if (!(@)) goto @;" "int simse_rc = 0;" "json: | at byte |" "machine.@ = self;" "return (@) fn(@);" "return _sm_proto;" "simse_list_append" "simse_optHasValue" "simse_profile.txt" "simse_resHasValue" "simse_tasksFinish" "the concat fusion" "void @(@ value) {" "zip: the data of " "!std::is_same_v<" "*@ = (char) (@);" "--no-check-types" "0123456789ABCDEF" "<unsupported: @>" "@.resize(@ + @);" "CallIndirectVoid" "Char* __sm_catP;" "Expr.GenericName" "InternetReadFile" "Var,Var,Value..." "_type = @::None;" "borrow-dirty @:@" "expected a value" "file @ @ decl(s)" "inferType[@] = @" "reinterpret_cast" "resourcesEntries" "resourcesInstall" "return &self->@;" "return simse_rc;" "self->setNone();" "simse_math_atan2" "simse_math_fabsf" "simse_math_floor" "simse_math_log10" "simse_math_round" "simse_math_sqrtf" "sm_suspend_point" "tryAdvance(@, @)" "type parameters " "unknown type '@'" "verify-il:   '@'" "void setNone() {" "--profile-nanos" "/*unsupported*/" ": unsupported: " "@ @_invoke(@) {" "@:@:@: error: @" "Int __sm_catAt;" "InternetOpenUrl" "Method,Value..." "SIMSE_PACK_PUSH" "SmUnionManaged<" "Var,Value,Value" "a concatenation" "async  @   <- @" "cannot express " "default: break;" "init-not-a-call" "inline @ @(@) {" "return machine;" "return nullptr;" "simse_@_fromInt" "simse_math_acos" "simse_math_asin" "simse_math_atan" "simse_math_cbrt" "simse_math_ceil" "simse_math_cosf" "simse_math_cosh" "simse_math_fabs" "simse_math_log2" "simse_math_powf" "simse_math_sinf" "simse_math_sinh" "simse_math_sqrt" "simse_math_tanf" "simse_math_tanh" "simse_nowMicros" "simse_nowMillis" "simse_spanOfStr" "type parameter " "void @::run() {" "xml: attribute " "zip: the entry " "        \"\"\n" "    println(\"" "    return 0\n" " is not quoted" "' needs a body" "(a value call)" "--profile-file" "@ @_invoke(@);" "SIMSE_PACK_POP" "Type.Reference" "Var,Text,Value" "\\generators\\" "_closure_owner" "bad number '|'" "borrowprov @ @" "if (!@) goto @" "if (@) goto @;" "loop not found" "loop-not-found" "machine.@ = @;" "simse_argIndex" "simse_math_cos" "simse_math_exp" "simse_math_log" "simse_math_pow" "simse_math_sin" "simse_math_tan" "simse_nowNanos" "simse_optValue" "simse_resError" "simse_resValue" "strCountDigits" "struct @ : @ {" "tasksSuspendAt" " is encrypted" " is malformed" " is truncated" " never closes" "(&_sm_proto, " "--diagnostics" "--module-root" "@ = @.size();" "@ = concat(@)" "@* _sm_out, @" "@_@_yieldable" "Expr.FloatLit" "GetStaticAddr" "RawPtr @(@) {" "Stmt.Continue" "Stmt.ExprStmt" "Type.Function" "Var,Var,Value" "\n## closure " "__sm_native_@" "_type = @::@;" "a lambda body" "body writes @" "ct disamb m=@" "destroyActive" "expected '->'" "expected 'in'" "expected name" "expected type" "if (@) goto @" "makeList<@>()" "makeRef<@>(@)" "package rtl\n" "resourceStore" "return *this;" "return Str();" "return false;" "return fn(@);" "simse_optNone" "simse_optSome" "simse_out.cpp" "span-unstable" "static_assert" "unsupported: " "  captures (" " unpacks to " "(@) (@) -> @" "--showBorrow" "--showEscape" "-=!<>&|+*%^." ".toJson())\n" "/generators/" "@ = new @(@)" "@.resize(@);" "CallIndirect" "Expr.BoolLit" "Expr.CharLit" "Expr.NullLit" "InternetOpen" "SteppedRange" "Stmt.IfFalse" "Stmt.VarDecl" "Type.Generic" "Type.Pointer" "Var,Value..." "Var,Var,Text" "dynamic_cast" "expected '('" "expected ')'" "expected ':'" "expected '>'" "expected '@'" "generators\\" "int main() {" "json:helpers" "nativeinvoke" "no span view" "promotePlace" "return @(@);" "return @{0};" "return true;" "simse_listOf" "simse_resErr" "task->@ = @;" "template <@>" "thread_local" "type unknown" "using @ = @;" "    };\n}\n" " = <lambda>" " _sm_proto;" " machine{};" "--no-borrow" "--no-concat" "--no-escape" "--showAsync" "--verify-il" ".hasValue()" "/*machine*/" "@ = copy(@)" "@_yieldable" "Constructor" "DeclareInit" "Expr.Binary" "Expr.IntLit" "Expr.Lambda" "Expr.Member" "Expr.StrLit" "SetVar_Null" "SmallVector" "Stmt.Assign" "Stmt.IfTrue" "Stmt.Return" "Type.IntLit" "Unsupported" "Value,Label" "a void call" "auto @ = @;" "borrow+ @ @" "borrow- @ @" "borrow~ @ @" "const char*" "generators/" "initByValue" "json:source" "mergeLocals" "simse_resOk" "spanOfArray" "static_cast" "strBoolView" "tasksFinish" "threadJumps" "typeToCheck" "~?:;,()[]{}" "        \"" "*@ = @{@};" "--for-walk" "2147483647" "; at line " "> at line " "> closes <" "@ - line @" "@ = @ + 1;" "@ = @ + @;" "@ = cast @" "@* _sm_out" "@<@>::@(@)" "@_closure@" "Dictionary" "Expr.Deref" "Expr.Index" "Expr.Unary" "Expression" "Func<@(@)>" "ReturnVoid" "Stmt.Block" "Stmt.Break" "Stmt.Label" "Stmt.While" "Stmt.Yield" "Text,Value" "Type.Named" "Type.Yield" "__sm_catAt" "__sm_catC@" "_yieldable" "advance(@)" "bad escape" "const @& @" "const_cast" "deadLocals" "deadStores" "expression" "fmtStrWith" "foldBranch" "foldLabels" "iterValues" "plusAssign" "promoteFor" "prototypes" "requires (" "struct @ {" "tryAdvance" "        @" " <opaque>" " at line " "&@_invoke" "(@).get()" "(void*) @" "* _sm_out" "--prelude" "--profile" "--version" "/simse.md" "<![CDATA[" "@ = &@[@]" "@ = @ @ @" "@(cond=@)" "@.c_str()" "@.lambda@" "@: @:@: @" "@::~@() {" "@|~^%\x01" "CopyValue" "DataClass" "Expr.Call" "Expr.Copy" "Expr.Name" "FieldAddr" "GetStatic" "IndexAddr" "Ref<void>" "SetStatic" "Simse/1.0" "Stmt.Goto" "TypeAlias" "Var,Value" "__sm_catP" "_smResult" "_sm_ctor@" "_sm_destr" "_sm_index" "_sm_prop@" "co_return" "compareTo" "consteval" "constexpr" "constinit" "foldConst" "found '@'" "getTypeOf" "hoistSpan" "labels:  " "machine:@" "methods: " "namespace" "pool:    " "protected" "resources" "return @;" "spanOfStr" "statement" "strAddInt" "struct @;" "typealias" "types:   " "vars:    " "void @(@)" "    @ @;" "  (line " " <write>" "(@ <= 0)" "(@ >= 0)" "(@) -> @" "--module" ":static=" ":writes=" "@ (*)(@)" "@ = &@.@" "@ = @[@]" "@ @(@) {" "@.size()" "@:@:@: @" "@[@] = @" "Argument" "BinaryOp" "CallCtor" "CallVoid" "Expr.Ref" "Function" "GetField" "GetIndex" "Opt<@>()" "RawArray" "SetField" "SetIndex" "Var,Text" "_closure" "_fromInt" "_sm_base" "_sm_ctor" "_sm_expr" "_sm_item" "_sm_self" "_sm_span" "_sm_sret" "_sm_task" "_sm_walk" "_sm_when" "async! @" "captured" "char16_t" "char32_t" "closures" "co_await" "co_yield" "contains" "continue" "copyFrom" "decltype" "explicit" "hasValue" "includes" "isOfType" "lambda:@" "lowering" "moveFrom" "mutates:" "noexcept" "operator" "protocol" "refcount" "register" "requires" "template" "toString" "typename" "unsigned" "var @: @" "volatile" "    }\n" " = null" "(*@)[@]" "(*self)" "(*this)" "(@ < 0)" "(@ > 0)" "*@ = @;" "--tests" ":source" ":symbol" "@ = @.@" "@ = [@]" "@ @(@);" "@ @:@:@" "@(@, @)" "@* self" "@.@ = @" "@::~@()" "@<@>(@)" "@<@>{@}" "@?m@(@)" "@@.@(@)" "Declare" "Escapes" "Float32" "Float64" "IfFalse" "Stmt.If" "Storage" "StrView" "UnaryOp" "Unknown" "Var,Var" "_SmIter" "_invoke" "_proto_" "_res.md" "_sm_@_@" "_sm_arg" "_sm_for" "_sm_out" "_sm_stk" "advance" "alignas" "alignof" "char8_t" "codegen" "concept" "current" "default" "escape " "float:@" "foldAll" "forward" "fromInt" "goto @;" "import " "mutable" "mutates" "nullptr" "package" "println" "private" "profile" "rangeTo" "reached" "refused" "return " "return;" "setNone" "simse: " "src/rtl" "stamped" "statics" "strings" "support" "suspend" "typedef" "union {" "virtual" "wchar_t" "written" "xml: </" "&apos;" "&quot;" "(@[@])" "* self" "*@ = @" "--help" "--root" "<none>" "@ = &@" "@ = *@" "@ = @;" "@ = @@" "@ @(@)" "@ @{};" "@ self" "@() {}" "@(@) {" "@,  @@" "@::run" "Concat" "IfTrue" "Int @;" "Lambda" "Method" "Module" "RawPtr" "Ref<@>" "Return" "SetVar" "Str(@)" "_sm_cb" "_sm_f_" "_sm_sc" "always" "and_eq" "bitand" "bodies" "bool:@" "borrow" "branch" "calls " "char:@" "class " "delete" "double" "downTo" "driver" "dtor:@" "equals" "escape" "export" "extern" "fmtStr" "fn(@);" "friend" "hint: " "import" "inline" "module" "native" "not_eq" "oracle" "parent" "public" "quoted" "result" "return" "self->" "signed" "simse " "simse_" "sizeof" "spanOf" "static" "status" "struct" "switch" "this->" "toJson" "typeid" "unInit" "xml: <" "xor_eq" "};\n\n" "    @" " in <" " more" " self" "#text" "&amp;" "'\\''" "(@).@" ") -> " "0.1.0" ":emit" ":ret=" "@ + @" "@ = @" "@ @ @" "@(@);" "@@(@)" "@|@|@" "Array" "Clean" "Deref" "Error" "Int16" "Int32" "Int64" "LTend" "LYend" "Label" "Local" "PList" "PtrOf" "Range" "Store" "Types" "Value" "\")\n" "\",\n" "\"@\"" "\n// " "_sm_f" "_sm_h" "_sm_i" "_task" "_type" "async" "atPtr" "atan2" "bitor" "break" "catch" "class" "compl" "const" "count" "error" "false" "float" "floor" "fresh" "getAs" "goto " "grows" "int:@" "log10" "noIL:" "or_eq" "parse" "print" "round" "short" "str:@" "taken" "task:" "throw" "toInt" "types" "union" "until" "using" "value" "void*" "while" "yield" "}\n\n" "~@();" "    " " && " " {\n" "&gt;" "&lt;" "(!@)" "()\n" "(*@)" "*(@)" "-0.0" ".ptr" "/>\n" "<!--" "@ @;" "@# @" "@(@)" "@, @" "@: @" "@::@" "@<@>" "@[@]" "@{@}" "Addr" "Bool" "Call" "Cast" "Char" "Enum" "Goto" "Int8" "List" "None" "Pack" "Span" "Task" "Temp" "Test" "Text" "Type" "Unit" "\"\"" "\\\"" "\\\\" "\n\n" "\n\r" "_sm_" "acos" "apos" "asin" "atan" "auto" "bool" "case" "cbrt" "ceil" "char" "copy" "cosh" "data" "else" "enum" "fn:@" "from" "fun " "get<" "goto" "init" "isOk" "iter" "json" "log2" "long" "loop" "main" "none" "ns@_" "null" "plus" "quot" "self" "sema" "set<" "sinh" "size" "some" "sqrt" "step" "tanh" "text" "them" "this" "true" "void" "when" "   " " = " " \t" " | " "!in" "'@'" "(@)" ")  " "-->" ".kt" ".md" "// " "0.0" "1.0" "; +" "<<=" "=\"" ">>=" ">\n" "@ @" "@#@" "@.@" "@/@" "@:@" "@_@" "@|@" "Box" "Int" "Opt" "Res" "Str" "Var" "\\n" "\\r" "\\t" "]]>" "```" "abs" "all" "amp" "and" "asm" "cos" "cpp" "err" "exp" "for" "fun" "gen" "get" "int" "len" "log" "new" "not" "pow" "ptr" "ref" "res" "rtl" "set" "sin" "tan" "try" "val" "var" "xor" "|d:" "|p:" "|s:" "}\n" "  " " {" "!=" "# " "#X" "#x" "%=" "&&" "&=" "'@" ");" "*=" "*?" "++" "+=" ", " "--" "-=" "->" "-h" "-o" ".." ".0" "/=" "0." ": " "::" ":;" "; " "<!" "</" "<<" "<=" "<?" "==" ">=" ">>" "?>" "?L" "?m" "?p" "?t" "?v" "@*" "@;" "LT" "LY" "Sm" "\"" "\\" "\n" "\t" "^=" "_n" "_v" "an" "do" "gt" "if" "il" "in" "is" "it" "kt" "lt" "ns" "ok" "or" "to" "us" "|#" "|=" "|g" "||" "};" " " "!" "#" "%" "&" "'" "(" ")" "*" "+" "," "-" "." "/" "0" "1" ":" ";" "<" "=" ">" "?" "@" "E" "F" "L" "P" "R" "T" "Y" "[" "]" "^" "_" "`" "a" "e" "u" "x" "{" "|" "}" "" 
 ;
-static const Int16 __sm_stringStarts[] = {1541,29,0,-2772,260,451,233,201,1014,176,11,135,93,6,14,3,42,12,6,2,4,0,7,-6,1,5,0,1,4,-1,1,1,2,0,2,1,2,1,3,1,3,0,1,0,2,4,1,4,0,1,1,1,2,0,2,1,2,2,4,1,4,0,2,6,-5,1,2,0,3,1,0,1,1,2,0,2,1,0,1,2,1,5,0,9,-8,2,-1,1,3,0,1,1,1,2,0,1,1,1,2,0,1,2,2,2,0,2,1,2,0,1,1,3,0,1,1,1,2,0,2,3,-2,1,4,0,1,1,1,5,0,1,1,1,5,0,1,1,1,2,0,2,4,-4,1,2,0,2,5,-4,1,3,0,5,1,0,1,0,1,1,3,0,1,1,1,4,0,1,1,1,5,0,1,1,1,7,0,1,1,1,8,0,1,1,1,2,0,1,1,1,5,0,1,1,1,6,0,1,1,1,2,0,3,1,0,1,1,5,0,2,4,-3,1,9,0,1,1,1,5,0,1,1,1,8,0,3,4,-2,-1,1,6,0,1,1,1,10,0,1,1,1,12,0,1,1,1,9,0,1,1,1,8,0,1,1,1,7,0,1,1,1,9,0,1,1,1,9,0,2,4,-3,1,11,0,1,1,1,14,0,1,1,1,14,0,2,2,-1,1,12,0,2,2,-1,1,6,0,1,1,1,11,0,2,2,-1,1,20,0,1,1,1,19,0,3,1,2,-2,1,6,0,1,1,1,13,0,1,3,2,2,-1,20,0,2,2,-1,1,17,0,2,2,-1,1,24,0,1,1,1,12,0,2,1,-1,1,10,0,2,3,-2,1,16,0,1,1,1,24,0,1,1,1,33,0,1,1,1,41,0,4,4,-2,0,-1,1,7,0,2,2,-2,1,21,0,1,1,1,17,0,2,1,-1,1,12,0,2,1,-1,1,10,0,1,1,1,5,0,2,1,-1,1,20,0,2,1,-1,1,14,0,2,3,-2,1,44,0,2,2,-1,1,47,0,1,1,1,18,0,2,3,-3,1,44,0,1,1,1,71,0,2,2,-1,1,82,0,1,1,1,82,0,2,2,-1,1,5,0,2,1,-1,1,27,0,1,2,3,2,0,2,-1,43,0,6,2,-2,1,0,1,-1,1,2,0,2,1,-1,1,3,0,2,1,-1,1,27,0,1,2,1,4,0,1,-2,1,48,0,4,1,0,1,-1,1,12,0,4,1,-1,1,-1,1,12,0,1,1,1,2,0,1,-1,1,33,0,1,1,1,48,0,1,1,1,3,0,1,-1,1,22,0,1,1,1,41,0};
-static const Int16 __sm_stringLens[] = {1541,28,-2772,260,451,233,201,1014,176,11,135,93,6,14,3,42,12,6,2,4,0,7,-6,1,5,0,1,4,-1,1,1,2,0,2,1,2,1,3,1,3,0,1,0,2,4,1,4,0,1,1,1,2,0,2,1,2,2,4,1,4,0,2,6,-5,1,2,0,3,1,0,1,1,2,0,2,1,0,1,2,1,5,0,9,-8,2,-1,1,3,0,1,1,1,2,0,1,1,1,2,0,1,2,2,2,0,2,1,2,0,1,1,3,0,1,1,1,2,0,2,3,-2,1,4,0,1,1,1,5,0,1,1,1,5,0,1,1,1,2,0,2,4,-4,1,2,0,2,5,-4,1,3,0,5,1,0,1,0,1,1,3,0,1,1,1,4,0,1,1,1,5,0,1,1,1,7,0,1,1,1,8,0,1,1,1,2,0,1,1,1,5,0,1,1,1,6,0,1,1,1,2,0,3,1,0,1,1,5,0,2,4,-3,1,9,0,1,1,1,5,0,1,1,1,8,0,3,4,-2,-1,1,6,0,1,1,1,10,0,1,1,1,12,0,1,1,1,9,0,1,1,1,8,0,1,1,1,7,0,1,1,1,9,0,1,1,1,9,0,2,4,-3,1,11,0,1,1,1,14,0,1,1,1,14,0,2,2,-1,1,12,0,2,2,-1,1,6,0,1,1,1,11,0,2,2,-1,1,20,0,1,1,1,19,0,3,1,2,-2,1,6,0,1,1,1,13,0,1,3,2,2,-1,20,0,2,2,-1,1,17,0,2,2,-1,1,24,0,1,1,1,12,0,2,1,-1,1,10,0,2,3,-2,1,16,0,1,1,1,24,0,1,1,1,33,0,1,1,1,41,0,4,4,-2,0,-1,1,7,0,2,2,-2,1,21,0,1,1,1,17,0,2,1,-1,1,12,0,2,1,-1,1,10,0,1,1,1,5,0,2,1,-1,1,20,0,2,1,-1,1,14,0,2,3,-2,1,44,0,2,2,-1,1,47,0,1,1,1,18,0,2,3,-3,1,44,0,1,1,1,71,0,2,2,-1,1,82,0,1,1,1,82,0,2,2,-1,1,5,0,2,1,-1,1,27,0,1,2,3,2,0,2,-1,43,0,6,2,-2,1,0,1,-1,1,2,0,2,1,-1,1,3,0,2,1,-1,1,27,0,1,2,1,4,0,1,-2,1,48,0,4,1,0,1,-1,1,12,0,4,1,-1,1,-1,1,12,0,1,1,1,2,0,1,-1,1,33,0,1,1,1,48,0,1,1,1,3,0,1,-1,1,22,0,1,1,1,41,0,1,1};
-static_assert(sizeof(__sm_stringPool) - 1 == 42948, "the string pool and its length index disagree");
+static const Int16 __sm_stringStarts[] = {1542,29,0,-2772,260,451,233,201,1014,176,11,135,93,6,14,3,42,12,6,2,4,0,7,-6,1,5,0,1,4,-1,1,1,2,0,2,1,2,1,3,1,3,0,1,0,2,4,1,4,0,1,1,1,2,0,2,1,2,2,4,1,4,0,2,6,-5,1,2,0,3,1,0,1,1,2,0,2,1,0,1,2,1,5,0,9,-8,2,-1,1,3,0,1,1,1,2,0,1,1,1,2,0,1,2,2,2,0,2,1,2,0,1,1,3,0,1,1,1,2,0,2,3,-2,1,4,0,1,1,1,5,0,1,1,1,5,0,1,1,1,2,0,2,4,-4,1,2,0,2,5,-4,1,3,0,5,1,0,1,0,1,1,3,0,1,1,1,4,0,1,1,1,5,0,1,1,1,7,0,1,1,1,8,0,1,1,1,2,0,1,1,1,5,0,1,1,1,6,0,1,1,1,2,0,3,1,0,1,1,5,0,2,4,-3,1,9,0,1,1,1,5,0,1,1,1,8,0,3,4,-2,-1,1,6,0,1,1,1,10,0,1,1,1,12,0,1,1,1,9,0,1,1,1,8,0,1,1,1,7,0,1,1,1,9,0,1,1,1,9,0,2,4,-3,1,11,0,1,1,1,14,0,1,1,1,14,0,2,2,-1,1,12,0,2,2,-1,1,6,0,1,1,1,11,0,2,2,-1,1,20,0,1,1,1,19,0,3,1,2,-2,1,6,0,1,1,1,13,0,1,3,2,2,-1,20,0,2,2,-1,1,17,0,2,2,-1,1,24,0,1,1,1,12,0,2,1,-1,1,10,0,2,3,-2,1,16,0,1,1,1,24,0,1,1,1,33,0,1,1,1,41,0,4,4,-2,0,-1,1,7,0,2,2,-2,1,21,0,1,1,1,17,0,2,1,-1,1,12,0,2,1,-1,1,10,0,1,1,1,5,0,2,1,-1,1,20,0,2,1,-1,1,14,0,2,3,-2,1,44,0,2,2,-1,1,47,0,1,1,1,18,0,2,3,-3,1,44,0,1,1,1,71,0,2,2,-1,1,82,0,1,1,1,82,0,2,2,-1,1,5,0,2,1,-1,1,27,0,1,2,3,2,0,2,-1,43,0,6,2,-2,1,0,1,-1,1,2,0,2,1,-1,1,3,0,2,1,-1,1,27,0,1,2,1,4,0,1,-2,1,48,0,4,1,0,1,-1,1,12,0,4,1,-1,1,-1,1,12,0,1,1,1,2,0,1,-1,1,34,0,1,1,1,48,0,1,1,1,3,0,1,-1,1,22,0,1,1,1,41,0};
+static const Int16 __sm_stringLens[] = {1542,28,-2772,260,451,233,201,1014,176,11,135,93,6,14,3,42,12,6,2,4,0,7,-6,1,5,0,1,4,-1,1,1,2,0,2,1,2,1,3,1,3,0,1,0,2,4,1,4,0,1,1,1,2,0,2,1,2,2,4,1,4,0,2,6,-5,1,2,0,3,1,0,1,1,2,0,2,1,0,1,2,1,5,0,9,-8,2,-1,1,3,0,1,1,1,2,0,1,1,1,2,0,1,2,2,2,0,2,1,2,0,1,1,3,0,1,1,1,2,0,2,3,-2,1,4,0,1,1,1,5,0,1,1,1,5,0,1,1,1,2,0,2,4,-4,1,2,0,2,5,-4,1,3,0,5,1,0,1,0,1,1,3,0,1,1,1,4,0,1,1,1,5,0,1,1,1,7,0,1,1,1,8,0,1,1,1,2,0,1,1,1,5,0,1,1,1,6,0,1,1,1,2,0,3,1,0,1,1,5,0,2,4,-3,1,9,0,1,1,1,5,0,1,1,1,8,0,3,4,-2,-1,1,6,0,1,1,1,10,0,1,1,1,12,0,1,1,1,9,0,1,1,1,8,0,1,1,1,7,0,1,1,1,9,0,1,1,1,9,0,2,4,-3,1,11,0,1,1,1,14,0,1,1,1,14,0,2,2,-1,1,12,0,2,2,-1,1,6,0,1,1,1,11,0,2,2,-1,1,20,0,1,1,1,19,0,3,1,2,-2,1,6,0,1,1,1,13,0,1,3,2,2,-1,20,0,2,2,-1,1,17,0,2,2,-1,1,24,0,1,1,1,12,0,2,1,-1,1,10,0,2,3,-2,1,16,0,1,1,1,24,0,1,1,1,33,0,1,1,1,41,0,4,4,-2,0,-1,1,7,0,2,2,-2,1,21,0,1,1,1,17,0,2,1,-1,1,12,0,2,1,-1,1,10,0,1,1,1,5,0,2,1,-1,1,20,0,2,1,-1,1,14,0,2,3,-2,1,44,0,2,2,-1,1,47,0,1,1,1,18,0,2,3,-3,1,44,0,1,1,1,71,0,2,2,-1,1,82,0,1,1,1,82,0,2,2,-1,1,5,0,2,1,-1,1,27,0,1,2,3,2,0,2,-1,43,0,6,2,-2,1,0,1,-1,1,2,0,2,1,-1,1,3,0,2,1,-1,1,27,0,1,2,1,4,0,1,-2,1,48,0,4,1,0,1,-1,1,12,0,4,1,-1,1,-1,1,12,0,1,1,1,2,0,1,-1,1,34,0,1,1,1,48,0,1,1,1,3,0,1,-1,1,22,0,1,1,1,41,0,1,1};
+static_assert(sizeof(__sm_stringPool) - 1 == 42951, "the string pool and its length index disagree");
 static Span<Char> __sm_stringTable[__sm_stringCount];
 static struct __SmStringTableInitType {
     __SmStringTableInitType() {
@@ -1846,7 +1847,7 @@ static struct __SmStringTableInitType {
 // The resources the compiler read from `_res.md` files (specs/resources.md):
 // string-table indices, key then value; the generated initialization pass builds
 // them into the program's `Resources` table (`resourcesInstall`, src/rtl/resources.kt).
-static Int __sm_resourceIndex[] = {329,103,43,445,55,360,85,245,112,1540,99,162,187,163};
+static Int __sm_resourceIndex[] = {329,103,43,445,55,360,85,245,112,1541,99,162,187,163};
 static const Int __sm_resourceCount = 7;
 
 template <class T>
@@ -3192,6 +3193,8 @@ Bool ns1_ilCallIsRecorded(ns3_AstXmlNode* call);
 void ns1_ilCallSurface(ns11_IlCallSurface* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* call);
 void ns1_callSurfaceFromSyntax(ns11_IlCallSurface* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverExpr, Str calleeText);
 void ns1_callSurface(ns11_IlCallSurface* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* call, ns3_AstXmlNode* receiverExpr, Str calleeText);
+ns11_IlMethod* ns1_ilCallRecord(ns1_Emitter* self, ns3_AstXmlNode* call);
+Int ns1_memberDeclaration(ns1_Emitter* self, ns3_AstXmlNode* call, ns3_AstXmlNode* receiverExpr, Str calleeText, Int argCount);
 void ns1_resOptMemberName(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverExpr, Str* name);
 void ns1_fail(ns1_Emitter* self, ns3_AstXmlNode* posNode, Str* message);
 void ns1_line(ns1_Emitter* self, Int level, Str text);
@@ -3725,6 +3728,7 @@ void ns11_ilNativeSymbolOf(Str* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode*
 Bool ns11_ilIsListOf(ns11_IlExtractor* self, ns3_AstXmlNode* target);
 void ns11_ilListOfType(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode callee, List<ns3_AstXmlNode> args, Int from);
 Int ns11_callTarget(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNode* receiver, List<ns3_AstXmlNode> argNodes, Bool member);
+Int ns11_spellingTarget(ns11_IlExtractor* self, Str name, ns3_AstXmlNode slotType, Int argCount);
 Bool ns11_isBoxedConstruction(ns11_IlExtractor* self, ns3_AstXmlNode* e);
 void ns11_asConstruction(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode* e);
 void ns11_dataClassDecl(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, Str* name);
@@ -3741,7 +3745,7 @@ Int ns11_typeIndex(ns11_IlExtractor* self, Str* text, ns3_AstXmlNode* node);
 Int ns11_typeIndexText(ns11_IlExtractor* self, Str* text);
 Int ns11_poolIndex(ns11_IlExtractor* self, Str* text);
 Int ns11_labelIndex(ns11_IlExtractor* self, Str* name);
-Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, Int staticBase, Int returnType, List<Int>* argTypes, Bool recvIsValue, Str packageName, Str symbol, Str writes, Bool grows, Str places, ns11_IlCallSurface surface);
+Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, Int staticBase, Int returnType, List<Int>* argTypes, Bool recvIsValue, Str packageName, Str symbol, Str writes, Bool grows, Str places, ns11_IlCallSurface surface, Int declAt);
 Bool ns11_hasVar(ns11_IlExtractor* self, Str* name);
 Int ns11_varIndex(ns11_IlExtractor* self, Str* name);
 Int ns11_freshSlot(ns11_IlExtractor* self, Str* typeText, ns3_AstXmlNode* typeNode);
@@ -4855,7 +4859,7 @@ struct ns18_semProtocolConstraints_closure2 {
 Bool ns18_semProtocolConstraints_closure1_invoke(ns18_semProtocolConstraints_closure1 self, Span<Char>* item) {
     Int _sm_expr1;
     Bool _sm_expr2;
-    _sm_expr1 = indexOfView(item, __sm_stringTable[1514]);
+    _sm_expr1 = indexOfView(item, __sm_stringTable[1515]);
     _sm_expr2 = _sm_expr1 >= 0;
     return _sm_expr2;
 }
@@ -4960,12 +4964,12 @@ void simse_initStatics() {
     ns1_ilTypedSingleUse = 0;
     ns1_ilTypedFolded = 0;
     ns1_kIlDeclWidth = 100;
-    ns2_xmlMissingAttr = __sm_stringTable[1540];
+    ns2_xmlMissingAttr = __sm_stringTable[1541];
     ns2_xmlMissingNode = ns3_AstXmlNode{ns3_AstNodeKind::None, ns3_AstNodeCategory::None, List<ns3_AstNodeAttribute>(), Array<ns3_AstXmlNode>()};
     ns3_cppGenRegistered = ns3_registerSourceGen(__sm_stringTable[1396], ns3_cppGen, true, true);
     ns3_diagEnabledTopics = List<Str>();
     ns3_simseVersion = __sm_stringTable[1183];
-    ns3_ktGenRegistered = ns3_registerSourceGen(__sm_stringTable[1486], ns3_ktGen, false, false);
+    ns3_ktGenRegistered = ns3_registerSourceGen(__sm_stringTable[1487], ns3_ktGen, false, false);
     ns3_nativeInvokeGenRegistered = ns3_registerSourceGen(__sm_stringTable[1149], ns3_nativeInvokeGen, false, false);
     ns3_resGenRegistered = ns3_registerSourceGen(__sm_stringTable[1411], ns3_resGen, false, true);
     ns3_sourceGenOutput = ns3_sourceGenNewSections();
@@ -5680,7 +5684,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     L7:;
     return fmt;
     L8:;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr8 = size(simse_addressOf(fmt));
     simse_str_reserve(out, _sm_expr8);
     used = 0;
@@ -5742,7 +5746,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     L7:;
     return templateText;
     L8:;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr8 = size(simse_addressOf(templateText));
     simse_str_reserve(out, _sm_expr8);
     used = 0;
@@ -6414,7 +6418,7 @@ Str intToStr(Int64 value) {
     L1:;
     rest = 0 - rest;
     L2:;
-    reversed = __sm_stringTable[1540];
+    reversed = __sm_stringTable[1541];
     _sm_expr1 = rest == 0;
     if (_sm_expr1) goto L3;
     goto L4;
@@ -6432,7 +6436,7 @@ Str intToStr(Int64 value) {
     rest = rest / 10;
     goto L4;
     L6:;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr5 = simse_lenOf(reversed);
     _sm_expr8 = _sm_expr5 + 1;
     simse_str_reserve(out, _sm_expr8);
@@ -6508,7 +6512,7 @@ void ns3_parameter(Str* _sm_out, ns3_SourceGenContext* self, Int index) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr4 = (*(simse_addressOf(self->parameters)))[index];
@@ -7632,7 +7636,7 @@ void ns5_gzInflateBlock(Str* _sm_out, ns5_GzBitReader* reader, List<Int>* out, n
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L10:;
     _sm_expr1 = symbol > 285;
@@ -7737,7 +7741,7 @@ void ns5_gzInflateStored(Str* _sm_out, ns5_GzBitReader* reader, List<Int>* out) 
     i = i + 1;
     goto L5;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // modules/gzip/api.kt
@@ -7979,7 +7983,7 @@ void ns5_gzInflate(Res<List<Int>>* _sm_out, ns5_GzBitReader* reader) {
     *_sm_out = _sm_expr3;
     return;
     L4:;
-    reason = __sm_stringTable[1540];
+    reason = __sm_stringTable[1541];
     _sm_expr2 = type == 0;
     if (_sm_expr2) goto L5;
     goto L6;
@@ -8012,7 +8016,7 @@ void ns5_gzInflate(Res<List<Int>>* _sm_out, ns5_GzBitReader* reader) {
     return;
     L13:;
     _sm_expr10 = simse_spanOfStr(&reason);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1541]));
     if (_sm_expr2) goto L14;
     goto L15;
     L14:;
@@ -8379,7 +8383,7 @@ void ns6_httpGet(Res<List<Char>>* _sm_out, Str url) {
     _sm_base11 = &buffer;
     simse_http_bufferInit(_sm_base11, _sm_expr9);
     out = List<Char>();
-    error = __sm_stringTable[1540];
+    error = __sm_stringTable[1541];
     L5:;
     read = 0;
     _sm_expr10 = simse_spanOf(&buffer);
@@ -8455,7 +8459,7 @@ ns3_SourceGenTransform ns8_jsonGen(ns3_SourceGenContext* ctx) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     return _sm_expr4;
     L2:;
     _sm_expr1 = ctx->phase;
@@ -8464,7 +8468,7 @@ ns3_SourceGenTransform ns8_jsonGen(ns3_SourceGenContext* ctx) {
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
     L4:;
     _sm_base3 = simse_addressOf(ctx->state->definitions);
@@ -8472,7 +8476,7 @@ ns3_SourceGenTransform ns8_jsonGen(ns3_SourceGenContext* ctx) {
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1541]};
     return _sm_expr4;
     L6:;
     _sm_base6 = simse_addressOf(ctx->state->definitions);
@@ -8484,15 +8488,15 @@ ns3_SourceGenTransform ns8_jsonGen(ns3_SourceGenContext* ctx) {
     if (_sm_expr3) goto L7;
     goto L8;
     L7:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
     L8:;
     _sm_expr14 = simse_spanOfStr(&source);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]);
     if (_sm_expr3) goto L9;
     goto L10;
     L9:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
     L10:;
     ctx->source = source;
@@ -8566,7 +8570,7 @@ void ns8_jsonModulePackage(Str* _sm_out, ns3_SourceGenContext* ctx) {
     m = m + 1;
     goto L1;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // modules/json/generators/JsonGen.kt
@@ -8780,7 +8784,7 @@ void ns8_jsonScalarBody(Str* _sm_out, Str* name) {
     L8:;
     simse_str_appendStr(out, __sm_stringTable[355]);
     L9:;
-    simse_str_appendStr(out, __sm_stringTable[1422]);
+    simse_str_appendStr(out, __sm_stringTable[1423]);
     *_sm_out = out;
     return;
 }
@@ -8975,7 +8979,7 @@ void ns8_jsonBuildSource(Str* _sm_out, ns3_SourceGenContext* ctx) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     keys = Dictionary<Str, Bool>();
@@ -8998,7 +9002,7 @@ void ns8_jsonBuildSource(Str* _sm_out, ns3_SourceGenContext* ctx) {
     if (_sm_expr2) goto L5;
     goto L3;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr1 = simse_lenOf(bodies);
@@ -9006,7 +9010,7 @@ void ns8_jsonBuildSource(Str* _sm_out, ns3_SourceGenContext* ctx) {
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L8:;
     imports = List<Str>();
@@ -9026,7 +9030,7 @@ void ns8_jsonBuildSource(Str* _sm_out, ns3_SourceGenContext* ctx) {
     goto L9;
     L17:;
     _sm_expr13 = simse_spanOfStr(pkg);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]));
     if (_sm_expr2) goto L16;
     goto L9;
     L16:;
@@ -9069,12 +9073,12 @@ void ns8_jsonBuildSource(Str* _sm_out, ns3_SourceGenContext* ctx) {
     _sm_base21 = __sm_stringTable[760];
     ns3_sourceGenResText(&helper, ctx->state, &_sm_base21);
     _sm_expr13 = simse_spanOfStr(&helper);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]);
     if (_sm_expr2) goto L24;
     goto L25;
     L24:;
     ctx->error = __sm_stringTable[57];
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L25:;
     simse_str_appendStr(out, helper);
@@ -9138,7 +9142,7 @@ Str ns9_text(ns9_JsonNode* self) {
     _sm_expr2 = self->Text;
     return _sm_expr2;
     L2:;
-    return __sm_stringTable[1540];
+    return __sm_stringTable[1541];
 }
 // modules/jsonnode/jsonnode.kt
 Float64 ns9_number(ns9_JsonNode* self) {
@@ -9373,7 +9377,7 @@ void ns9_jsonNumberText(Str* _sm_out, Float64 value) {
     Span<Char> _sm_span19;
     Char _sm_expr5;
     printed = simse_num_toString(value);
-    _sm_base2 = __sm_stringTable[1510];
+    _sm_base2 = __sm_stringTable[1511];
     _sm_expr1 = find(simse_addressOf(printed), &_sm_base2);
     _sm_expr2 = _sm_expr1 < 0;
     if (_sm_expr2) goto L1;
@@ -11471,14 +11475,14 @@ void ns21_xmlParseElement(Res<ns21_XmlNode>* _sm_out, ns21_XmlParser* p) {
     simse_list_append(children, _sm_expr87);
     goto L4;
     L36:;
-    _sm_base22 = __sm_stringTable[1456];
+    _sm_base22 = __sm_stringTable[1457];
     _sm_expr1 = ns21_xmlHas(p, &_sm_base22);
     if (_sm_expr1) goto L39;
     goto L40;
     L39:;
     {
         Str _sm_sret298;
-        ns21_xmlUpTo(&_sm_sret298, p, __sm_stringTable[1460]);
+        ns21_xmlUpTo(&_sm_sret298, p, __sm_stringTable[1461]);
     }
     _sm_expr1 = ns21_xmlAtEnd(p);
     if (_sm_expr1) goto L41;
@@ -11502,7 +11506,7 @@ void ns21_xmlParseElement(Res<ns21_XmlNode>* _sm_out, ns21_XmlParser* p) {
     ns21_xmlSkip(p, 2);
     goto L4;
     L40:;
-    _sm_base26 = __sm_stringTable[1453];
+    _sm_base26 = __sm_stringTable[1454];
     _sm_expr1 = ns21_xmlHas(p, &_sm_base26);
     if (_sm_expr1) goto L43;
     goto L44;
@@ -11926,25 +11930,25 @@ void ns21_xmlDecodeEntity(Res<Str>* _sm_out, ns21_XmlParser* p) {
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1502]);
+    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1503]);
     *_sm_out = _sm_expr13;
     return;
     L10:;
     _sm_expr14 = simse_spanOfStr(&body);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1487]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1488]);
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
-    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1516]);
+    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1517]);
     *_sm_out = _sm_expr13;
     return;
     L12:;
     _sm_expr14 = simse_spanOfStr(&body);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1480]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1481]);
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
-    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1518]);
+    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1519]);
     *_sm_out = _sm_expr13;
     return;
     L14:;
@@ -11953,7 +11957,7 @@ void ns21_xmlDecodeEntity(Res<Str>* _sm_out, ns21_XmlParser* p) {
     if (_sm_expr1) goto L15;
     goto L16;
     L15:;
-    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1471]);
+    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1472]);
     *_sm_out = _sm_expr13;
     return;
     L16:;
@@ -11962,14 +11966,14 @@ void ns21_xmlDecodeEntity(Res<Str>* _sm_out, ns21_XmlParser* p) {
     if (_sm_expr1) goto L17;
     goto L18;
     L17:;
-    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1503]);
+    _sm_expr13 = simse_resOk<Str>(__sm_stringTable[1504]);
     *_sm_out = _sm_expr13;
     return;
     L18:;
-    _sm_base8 = __sm_stringTable[1428];
+    _sm_base8 = __sm_stringTable[1429];
     _sm_expr1 = startsWith(simse_addressOf(body), &_sm_base8);
     if (_sm_expr1) goto L19;
-    _sm_base10 = __sm_stringTable[1427];
+    _sm_base10 = __sm_stringTable[1428];
     _sm_expr1 = startsWith(simse_addressOf(body), &_sm_base10);
     if (_sm_expr1) goto L19;
     goto L20;
@@ -11981,7 +11985,7 @@ void ns21_xmlDecodeEntity(Res<Str>* _sm_out, ns21_XmlParser* p) {
     *_sm_out = _sm_expr13;
     return;
     L20:;
-    _sm_base13 = __sm_stringTable[1500];
+    _sm_base13 = __sm_stringTable[1501];
     _sm_expr1 = startsWith(simse_addressOf(body), &_sm_base13);
     if (_sm_expr1) goto L22;
     goto L23;
@@ -12218,14 +12222,14 @@ void ns21_xmlSkipMisc(ns21_XmlParser* p) {
     L3:;
     return;
     L4:;
-    _sm_base2 = __sm_stringTable[1456];
+    _sm_base2 = __sm_stringTable[1457];
     _sm_expr1 = ns21_xmlHas(p, &_sm_base2);
     if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     {
         Str _sm_sret28;
-        ns21_xmlUpTo(&_sm_sret28, p, __sm_stringTable[1460]);
+        ns21_xmlUpTo(&_sm_sret28, p, __sm_stringTable[1461]);
     }
     _sm_expr1 = ns21_xmlAtEnd(p);
     if (_sm_expr1) goto L8;
@@ -12244,7 +12248,7 @@ void ns21_xmlSkipMisc(ns21_XmlParser* p) {
     ns21_xmlSkipComment(p);
     goto L1;
     L11:;
-    _sm_base6 = __sm_stringTable[1452];
+    _sm_base6 = __sm_stringTable[1453];
     _sm_expr1 = ns21_xmlHas(p, &_sm_base6);
     if (_sm_expr1) goto L12;
     goto L13;
@@ -12474,7 +12478,7 @@ ns21_XmlNode_elements_yieldable ns21_elements(ns21_XmlNode* self) {
 void ns21_textValue(Str* _sm_out, ns21_XmlNode* self) {
     Str _sm_base2, _sm_base4, _sm_expr1;
     _sm_base2 = __sm_stringTable[1347];
-    _sm_base4 = __sm_stringTable[1540];
+    _sm_base4 = __sm_stringTable[1541];
     ns21_attributeOr(&_sm_expr1, self, &_sm_base2, &_sm_base4);
     *_sm_out = _sm_expr1;
     return;
@@ -12619,7 +12623,7 @@ void ns21_xmlWrite(Str* _sm_out, ns21_XmlNode node) {
 // modules/xml/write.kt
 void ns21_xmlWritePretty(Str* _sm_out, ns21_XmlNode node) {
     Str indent, _sm_expr1;
-    indent = __sm_stringTable[1540];
+    indent = __sm_stringTable[1541];
     ns21_xmlWriteLevel(&_sm_expr1, node, indent, 0);
     *_sm_out = _sm_expr1;
     return;
@@ -12718,7 +12722,7 @@ void ns21_xmlWriteLevel(Str* _sm_out, ns21_XmlNode node, Str indent, Int depth) 
     t = t + 1;
     goto L14;
     L15:;
-    simse_str_appendStr(out, __sm_stringTable[1453]);
+    simse_str_appendStr(out, __sm_stringTable[1454]);
     _sm_base16 = node.name;
     simse_str_appendStr(out, _sm_base16);
     simse_str_appendStr(out, __sm_stringTable[1371]);
@@ -12754,7 +12758,7 @@ void ns21_xmlWriteLevel(Str* _sm_out, ns21_XmlNode node, Str indent, Int depth) 
     goto L16;
     L17:;
     simse_str_appendStr(out, pad);
-    simse_str_appendStr(out, __sm_stringTable[1453]);
+    simse_str_appendStr(out, __sm_stringTable[1454]);
     _sm_base22 = node.name;
     simse_str_appendStr(out, _sm_base22);
     simse_str_appendStr(out, __sm_stringTable[1371]);
@@ -13720,7 +13724,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     L28:;
     ns1_functionPackage(&pkg, self, &name);
     _sm_expr20 = simse_spanOfStr(&pkg);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1541]));
     if (_sm_expr2) goto L29;
     goto L30;
     L29:;
@@ -14016,7 +14020,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     __sm_catP = __sm_catP + optExpr.size();
     std::memcpy(__sm_catP, "), SmOptTypes::Value)", 21);
     _sm_expr20 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1457]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1458]);
     if (_sm_expr2) goto L81;
     goto L82;
     L81:;
@@ -14031,7 +14035,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     return;
     L82:;
     _sm_expr20 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1425]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1426]);
     if (_sm_expr2) goto L83;
     goto L84;
     L83:;
@@ -14066,7 +14070,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     __sm_catP = __sm_catP + _sm_expr11.size();
     std::memcpy(__sm_catP, ".hasValue()", 11);
     _sm_expr20 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1457]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1458]);
     if (_sm_expr2) goto L85;
     goto L86;
     L85:;
@@ -14081,7 +14085,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     return;
     L86:;
     _sm_expr20 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1425]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr20), __sm_stringTable[1426]);
     if (_sm_expr2) goto L87;
     goto L88;
     L87:;
@@ -14108,7 +14112,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     L75:;
     ns18_semBinaryOperatorName(&binaryName, &op);
     _sm_expr20 = simse_spanOfStr(&binaryName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1541]));
     if (_sm_expr2) goto L92;
     goto L94;
     L92:;
@@ -14247,12 +14251,12 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     ns1_inferType(&operandType, self, operandNode);
     ns18_semClassTypeName(&haveName, _sm_base128, &operandType);
     _sm_expr20 = simse_spanOfStr(&expectedName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1541]));
     if (_sm_expr2) goto L118;
     goto L120;
     L118:;
     _sm_expr20 = simse_spanOfStr(&haveName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1541]));
     if (_sm_expr2) goto L117;
     goto L120;
     L117:;
@@ -14264,7 +14268,7 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
     _sm_base140 = &expectedName;
     ns1_cgSliceText(&slice, self, operandNode, _sm_base139, _sm_base140);
     _sm_expr20 = simse_spanOfStr(&slice);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr20), __sm_stringTable[1541]));
     if (_sm_expr2) goto L119;
     goto L120;
     L119:;
@@ -14452,52 +14456,52 @@ void ns1_exprInner(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_AstXm
 Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     Char* __sm_catP;
     ns3_AstXmlNode* _sm_base4, * _sm_base40, * _sm_base45, * _sm_base47, * _sm_base53, * _sm_base60,
-        * _sm_base79, * _sm_base81, * _sm_base112, * _sm_base116, * _sm_base117, * _sm_base170,
-        * _sm_base175, * _sm_base180, * _sm_base181, * _sm_base194, * _sm_base215, * _sm_base244,
-        * _sm_base246, * _sm_base259, * callee, * argNode, * _sm_arg_2, * targetReceiver, * _sm_arg_3,
+        * _sm_base79, * _sm_base81, * _sm_base112, * _sm_base116, * _sm_base117, * _sm_base169,
+        * _sm_base174, * _sm_base179, * _sm_base180, * _sm_base192, * _sm_base213, * _sm_base242,
+        * _sm_base244, * _sm_base257, * callee, * argNode, * _sm_arg_2, * targetReceiver, * _sm_arg_3,
         * _sm_argNode_2, * receiverExpr, * operand, * _sm_argNode_3, * slotOperand;
     Dictionary<Str, Str>* _sm_base9, * _sm_base90;
     Dictionary<Str, Bool>* _sm_base10, * _sm_base11, * _sm_base91, * _sm_base96, * _sm_base142,
-        * _sm_base213, * _sm_base240, * _sm_base256;
-    Str* _sm_base17, * _sm_base25, * _sm_base115, * _sm_base144, * _sm_base155, * _sm_base165,
-        * _sm_base187, * _sm_base201, * _sm_base203, * _sm_base210, * _sm_base223, * _sm_base234,
-        * _sm_base267, * _sm_expr55, * _sm_expr100, * extSymbolText, * symbolText;
-    List<ns3_AstXmlNode>* _sm_base18, * _sm_base26, * _sm_base145, * _sm_base156, * _sm_base205;
+        * _sm_base211, * _sm_base238, * _sm_base254;
+    Str* _sm_base17, * _sm_base25, * _sm_base115, * _sm_base144, * _sm_base155, * _sm_base199,
+        * _sm_base201, * _sm_base208, * _sm_base221, * _sm_base232, * _sm_base265, * _sm_expr55,
+        * _sm_expr100, * extSymbolText, * symbolText;
+    List<ns3_AstXmlNode>* _sm_base18, * _sm_base26, * _sm_base145, * _sm_base156, * _sm_base203;
     Str _sm_base21, _sm_base29, _sm_base63, _sm_base78, _sm_base103, _sm_base108, _sm_base128,
-        _sm_base136, _sm_base148, _sm_base159, _sm_base168, _sm_base173, _sm_base184, _sm_base214,
-        _sm_base221, _sm_base237, _sm_base257, _sm_base265, _sm_base270, _sm_base274, _sm_expr6, name,
+        _sm_base136, _sm_base148, _sm_base159, _sm_base167, _sm_base172, _sm_base183, _sm_base212,
+        _sm_base219, _sm_base235, _sm_base255, _sm_base263, _sm_base268, _sm_base272, _sm_expr6, name,
         _sm_expr7, calleeName, _sm_expr11, qualifyText2, typeArgsStringText2, cgJoinText, _sm_expr13,
         typeArgsStringText3, cgJoinText2, _sm_name_2, callPackage, arg, _sm_expr45, valueArgsText,
         _sm_expr58, argText, resolvedPackage, _sm_calleeName_2, _sm_expr75, qualifyText3, cgJoinText3,
         cgJoinText4, _sm_expr83, calleeText, exprText5, enumName, _sm_expr94, _sm_expr95, qualifyText7,
         cgJoinText9, staticSymbol, cgJoinText5, genericName, factory, factoryArgs, cgJoinFactory,
-        _sm_expr111, qualifyText4, typeArgsStringText4, cgJoinText6, recvText, _sm_expr160, _sm_expr162,
-        argsText, _sm_expr167, all, qualifyText5, explicitText, _sm_expr174, _sm_all_2, protocolText,
-        bareParam, _sm_expr181, _sm_expr182, memberAccessText, cgJoinText7, _sm_receiver_2, _sm_all_3,
-        _sm_expr187, qualifyText6, _sm_expr193, _sm_all_4, memberAccessText2, cgJoinText8;
+        _sm_expr111, qualifyText4, typeArgsStringText4, cgJoinText6, recvText, _sm_expr159, _sm_expr161,
+        argsText, _sm_expr165, all, qualifyText5, explicitText, _sm_expr172, _sm_all_2, protocolText,
+        bareParam, _sm_expr179, _sm_expr180, memberAccessText, cgJoinText7, _sm_receiver_2, _sm_all_3,
+        _sm_expr185, qualifyText6, _sm_expr191, _sm_all_4, memberAccessText2, cgJoinText8;
     List<ns3_AstNodeAttribute>* _sm_base33;
     ns3_AstNodeAttribute* _sm_base34;
     Dictionary<Str, ns3_AstXmlNode>* _sm_base54;
-    List<Str> _sm_base84, _sm_base88, args, valueArgs, _sm_args_2, _sm_args_3, slotArgs, _sm_expr166,
+    List<Str> _sm_base84, _sm_base88, args, valueArgs, _sm_args_2, _sm_args_3, slotArgs, _sm_expr164,
         fixedArgs;
-    List<Str>* _sm_base224;
-    Dictionary<Str, List<Str>>* _sm_base227;
+    List<Str>* _sm_base222;
+    Dictionary<Str, List<Str>>* _sm_base225;
     ns3_AstNodeCategory calleeKind, _sm_expr1, haveKind, _sm_expr39;
     List<ns3_AstXmlNode> argNodes, _sm_expr12, _sm_expr14, sigParams, targetParams, _sm_expr109,
         _sm_expr112, explicitArgs;
-    Bool _sm_expr2, _sm_hasPlainFunction_2, _sm_expr115;
-    Span<ns3_AstXmlNode> _sm_expr3, _sm_expr41, _sm_expr48, _sm_expr80, _sm_expr154;
+    Bool _sm_expr2, _sm_hasPlainFunction_2, _sm_expr116;
+    Span<ns3_AstXmlNode> _sm_expr3, _sm_expr41, _sm_expr48, _sm_expr80, _sm_expr153;
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for3, _sm_for4, _sm_for5, _sm_for6, _sm_for7;
     ns3_AstXmlNode _sm_expr5, expected, have, _sm_expr37, valueSig, _sm_expected_2, target, expectedArg,
-        _sm_expr82, _sm_expr86, _sm_expr90, receiverType, receiver, _sm_expr133, _sm_expr137, _sm_expr150,
-        _sm_expr159, _sm_expr161, _sm_expr186, _sm_expr192;
+        _sm_expr82, _sm_expr86, _sm_expr90, receiverType, receiver, _sm_expr132, _sm_expr136, _sm_expr149,
+        _sm_expr158, _sm_expr160, _sm_expr184, _sm_expr190;
     Opt<Str> nativeOpt, _sm_nativeOpt_2;
-    Int pi, _sm_expr18, _sm_index4, i, _sm_expr47, _sm_index5, _sm_i_2, _sm_expr119, _sm_expr164,
-        fnIndex, _sm_expr172, extIndex, byName;
+    Int pi, _sm_expr18, _sm_index4, i, _sm_expr47, _sm_index5, _sm_i_2, _sm_expr114, declared, fnIndex,
+        _sm_expr170, extIndex, byName;
     ns3_AstNodeAttributeKind _sm_expr20, _sm_expr21;
     Span<Char> _sm_expr23;
     ns11_IlCallSurface surface, _sm_expr84;
-    ns1_NameKind _sm_expr130, _sm_expr131;
+    ns1_NameKind _sm_expr129, _sm_expr130;
     ns1_CgFn* fn, * caller;
     List<ns1_CgNativeExt>* _sm_extensions_2, * extensions;
     ns1_CgNativeExt* ext;
@@ -14552,7 +14556,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_base17 = &name;
     _sm_base18 = &_sm_expr12;
     ns1_typeArgsString(&typeArgsStringText2, self, _sm_base17, _sm_base18);
-    _sm_base21 = __sm_stringTable[1438];
+    _sm_base21 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &args, &_sm_base21);
     _sm_expr13.resize(4 + qualifyText2.size() + typeArgsStringText2.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14573,7 +14577,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_base25 = &name;
     _sm_base26 = &_sm_expr14;
     ns1_typeArgsString(&typeArgsStringText3, self, _sm_base25, _sm_base26);
-    _sm_base29 = __sm_stringTable[1438];
+    _sm_base29 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &args, &_sm_base29);
     _sm_expr13.resize(4 + calleeName.size() + typeArgsStringText3.size() + cgJoinText2.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14596,7 +14600,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     goto L14;
     L13:;
     _sm_name_2 = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
-    callPackage = __sm_stringTable[1540];
+    callPackage = __sm_stringTable[1541];
     pi = 0;
     L15:;
     _sm_base33 = simse_addressOf(e->attributes);
@@ -14623,7 +14627,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     if (_sm_expr2) goto L19;
     goto L20;
     L19:;
-    arg = __sm_stringTable[1540];
+    arg = __sm_stringTable[1541];
     _sm_expr18 = simse_lenOf(argNodes);
     _sm_expr2 = _sm_expr18 > 0;
     if (_sm_expr2) goto L22;
@@ -14703,7 +14707,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     simse_list_append(valueArgs, _sm_expr45);
     goto L31;
     L32:;
-    _sm_base63 = __sm_stringTable[1438];
+    _sm_base63 = __sm_stringTable[1439];
     ns1_cgJoin(&valueArgsText, &valueArgs, &_sm_base63);
     _sm_expr13.resize(2 + _sm_name_2.size() + valueArgsText.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14799,7 +14803,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_hasPlainFunction_2 = simse_dict_has((*_sm_base91), _sm_name_2);
     ns1_functionPackage(&resolvedPackage, self, &_sm_name_2);
     _sm_expr23 = simse_spanOfStr(&callPackage);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L53;
     goto L54;
     L53:;
@@ -14826,7 +14830,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     L61:;
     ns1_typePackage(&_sm_expr75, self, &_sm_name_2);
     ns1_qualify(&qualifyText3, self, &_sm_expr75, &_sm_name_2);
-    _sm_base103 = __sm_stringTable[1438];
+    _sm_base103 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText3, &_sm_args_2, &_sm_base103);
     _sm_expr13.resize(2 + qualifyText3.size() + cgJoinText3.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14839,7 +14843,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) ('}');
     return _sm_expr13;
     L59:;
-    _sm_base108 = __sm_stringTable[1438];
+    _sm_base108 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText4, &_sm_args_2, &_sm_base108);
     _sm_expr13.resize(2 + _sm_calleeName_2.size() + cgJoinText4.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14916,7 +14920,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     __sm_catP = __sm_catP + enumName.size();
     std::memcpy(__sm_catP, "_fromInt", 8);
     ns1_qualify(&qualifyText7, self, &_sm_expr94, &_sm_expr95);
-    _sm_base128 = __sm_stringTable[1438];
+    _sm_base128 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText9, &_sm_args_3, &_sm_base128);
     _sm_expr13.resize(2 + qualifyText7.size() + cgJoinText9.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14938,11 +14942,11 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_expr100 = ns2_xmlAttr(receiverExpr, ns3_AstNodeAttributeKind::Name);
     ns1_staticCallSymbol(&staticSymbol, self, _sm_expr100, &calleeText);
     _sm_expr23 = simse_spanOfStr(&staticSymbol);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L75;
     goto L76;
     L75:;
-    _sm_base136 = __sm_stringTable[1438];
+    _sm_base136 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText5, &_sm_args_3, &_sm_base136);
     _sm_expr13.resize(2 + staticSymbol.size() + cgJoinText5.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14974,7 +14978,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_base144 = &genericName;
     _sm_base145 = &_sm_expr109;
     ns1_typeArgsString(&factoryArgs, self, _sm_base144, _sm_base145);
-    _sm_base148 = __sm_stringTable[1438];
+    _sm_base148 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinFactory, &_sm_args_3, &_sm_base148);
     _sm_expr13.resize(4 + factory.size() + factoryArgs.size() + cgJoinFactory.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -14997,7 +15001,7 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     _sm_base155 = &genericName;
     _sm_base156 = &_sm_expr112;
     ns1_typeArgsString(&typeArgsStringText4, self, _sm_base155, _sm_base156);
-    _sm_base159 = __sm_stringTable[1438];
+    _sm_base159 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText6, &_sm_args_3, &_sm_base159);
     _sm_expr13.resize(6 + qualifyText4.size() + typeArgsStringText4.size() + calleeText.size() + cgJoinText6.size());
     __sm_catP = simse_str_data(&_sm_expr13);
@@ -15018,11 +15022,13 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L78:;
+    _sm_expr114 = simse_lenOf(_sm_args_3);
+    declared = ns1_memberDeclaration(self, e, receiverExpr, calleeText, _sm_expr114);
     ns1_inferType(&receiverType, self, receiverExpr);
     receiver = ns1_pointee(self, &receiverType);
     _sm_expr2 = ns2_xmlIsEmpty(&receiver);
-    _sm_expr115 = !_sm_expr2;
-    if (_sm_expr115) goto L81;
+    _sm_expr116 = !_sm_expr2;
+    if (_sm_expr116) goto L81;
     goto L82;
     L81:;
     ns2_xmlKind(&_sm_expr1, &receiver);
@@ -15031,14 +15037,11 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     if (_sm_expr2) goto L85;
     goto L84;
     L85:;
-    _sm_expr119 = simse_lenOf(_sm_args_3);
-    _sm_base165 = &calleeText;
-    _sm_expr18 = ns1_findExtensionFn(self, _sm_base165, receiverExpr, _sm_expr119);
-    _sm_expr2 = _sm_expr18 < 0;
+    _sm_expr2 = declared < 0;
     if (_sm_expr2) goto L83;
     goto L84;
     L83:;
-    recvText = __sm_stringTable[1540];
+    recvText = __sm_stringTable[1541];
     ns2_xmlKind(&_sm_expr1, receiverExpr);
     _sm_expr39 = ns3_AstNodeCategory::ExprDeref;
     _sm_expr2 = _sm_expr1 == _sm_expr39;
@@ -15053,34 +15056,34 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     goto L89;
     L91:;
     _sm_expr55 = ns2_xmlAttr(operand, ns3_AstNodeAttributeKind::Name);
-    _sm_base168 = *(_sm_expr55);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base168))), __sm_stringTable[1349]);
+    _sm_base167 = *(_sm_expr55);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base167))), __sm_stringTable[1349]);
     if (_sm_expr2) goto L90;
     goto L89;
     L90:;
-    _sm_expr130 = self->selfKind;
-    _sm_expr131 = ns1_NameKind::Value;
-    _sm_expr2 = _sm_expr130 == _sm_expr131;
+    _sm_expr129 = self->selfKind;
+    _sm_expr130 = ns1_NameKind::Value;
+    _sm_expr2 = _sm_expr129 == _sm_expr130;
     if (_sm_expr2) goto L88;
     goto L89;
     L88:;
     ns1_selfPointer(&recvText, self);
     goto L94;
     L89:;
-    ns1_inferType(&_sm_expr133, self, operand);
-    ns2_xmlKind(&_sm_expr1, &_sm_expr133);
+    ns1_inferType(&_sm_expr132, self, operand);
+    ns2_xmlKind(&_sm_expr1, &_sm_expr132);
     _sm_expr39 = ns3_AstNodeCategory::TypePointer;
     _sm_expr2 = _sm_expr1 == _sm_expr39;
     if (_sm_expr2) goto L93;
     goto L94;
     L93:;
-    ns2_xmlEmptyNode(&_sm_expr137);
-    _sm_base170 = &_sm_expr137;
-    _sm_expr13 = ns1_expr(self, operand, 12, _sm_base170);
+    ns2_xmlEmptyNode(&_sm_expr136);
+    _sm_base169 = &_sm_expr136;
+    _sm_expr13 = ns1_expr(self, operand, 12, _sm_base169);
     recvText = _sm_expr13;
     L94:;
     _sm_expr23 = simse_spanOfStr(&recvText);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]);
     if (_sm_expr2) goto L99;
     goto L96;
     L99:;
@@ -15091,27 +15094,27 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     goto L96;
     L98:;
     _sm_expr55 = ns2_xmlAttr(receiverExpr, ns3_AstNodeAttributeKind::Name);
-    _sm_base173 = *(_sm_expr55);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base173))), __sm_stringTable[1349]);
+    _sm_base172 = *(_sm_expr55);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base172))), __sm_stringTable[1349]);
     if (_sm_expr2) goto L97;
     goto L96;
     L97:;
-    _sm_expr130 = self->selfKind;
-    _sm_expr131 = ns1_NameKind::Value;
-    _sm_expr2 = _sm_expr130 == _sm_expr131;
+    _sm_expr129 = self->selfKind;
+    _sm_expr130 = ns1_NameKind::Value;
+    _sm_expr2 = _sm_expr129 == _sm_expr130;
     if (_sm_expr2) goto L95;
     goto L96;
     L95:;
     ns1_selfPointer(&recvText, self);
     L96:;
     _sm_expr23 = simse_spanOfStr(&recvText);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]);
     if (_sm_expr2) goto L100;
     goto L101;
     L100:;
-    ns2_xmlEmptyNode(&_sm_expr150);
-    _sm_base175 = &_sm_expr150;
-    _sm_expr13 = ns1_expr(self, receiverExpr, 12, _sm_base175);
+    ns2_xmlEmptyNode(&_sm_expr149);
+    _sm_base174 = &_sm_expr149;
+    _sm_expr13 = ns1_expr(self, receiverExpr, 12, _sm_base174);
     recvText.resize(1 + _sm_expr13.size());
     __sm_catP = simse_str_data(&recvText);
     *__sm_catP = (char) ('&');
@@ -15133,8 +15136,8 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     return _sm_expr13;
     L103:;
     slotArgs = List<Str>();
-    _sm_expr154 = simse_spanOf(&argNodes);
-    _sm_for7 = iter(simse_addressOf(_sm_expr154));
+    _sm_expr153 = simse_spanOf(&argNodes);
+    _sm_for7 = iter(simse_addressOf(_sm_expr153));
     L104:;
     _sm_expr2 = tryAdvance(&_sm_for7, &_sm_argNode_3);
     if (!(_sm_expr2)) goto L105;
@@ -15145,30 +15148,30 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     goto L107;
     L106:;
     slotOperand = ns2_xmlChildPtr(_sm_argNode_3, ns3_AstNodeKind::Operand);
-    ns2_xmlEmptyNode(&_sm_expr159);
-    _sm_base180 = &_sm_expr159;
-    _sm_expr13 = ns1_expr(self, slotOperand, 0, _sm_base180);
-    _sm_expr160.resize(1 + _sm_expr13.size());
-    __sm_catP = simse_str_data(&_sm_expr160);
+    ns2_xmlEmptyNode(&_sm_expr158);
+    _sm_base179 = &_sm_expr158;
+    _sm_expr13 = ns1_expr(self, slotOperand, 0, _sm_base179);
+    _sm_expr159.resize(1 + _sm_expr13.size());
+    __sm_catP = simse_str_data(&_sm_expr159);
     *__sm_catP = (char) ('&');
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, _sm_expr13.data(), _sm_expr13.size());
-    simse_list_append(slotArgs, _sm_expr160);
+    simse_list_append(slotArgs, _sm_expr159);
     goto L104;
     L107:;
-    ns2_xmlEmptyNode(&_sm_expr161);
-    _sm_base181 = &_sm_expr161;
-    _sm_expr13 = ns1_expr(self, _sm_argNode_3, 0, _sm_base181);
-    _sm_expr162.resize(1 + _sm_expr13.size());
-    __sm_catP = simse_str_data(&_sm_expr162);
+    ns2_xmlEmptyNode(&_sm_expr160);
+    _sm_base180 = &_sm_expr160;
+    _sm_expr13 = ns1_expr(self, _sm_argNode_3, 0, _sm_base180);
+    _sm_expr161.resize(1 + _sm_expr13.size());
+    __sm_catP = simse_str_data(&_sm_expr161);
     *__sm_catP = (char) ('&');
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, _sm_expr13.data(), _sm_expr13.size());
-    simse_list_append(slotArgs, _sm_expr162);
+    simse_list_append(slotArgs, _sm_expr161);
     goto L104;
     L105:;
-    _sm_base184 = __sm_stringTable[1438];
-    ns1_cgJoin(&argsText, &slotArgs, &_sm_base184);
+    _sm_base183 = __sm_stringTable[1439];
+    ns1_cgJoin(&argsText, &slotArgs, &_sm_base183);
     _sm_expr13.resize(14 + recvText.size() + argsText.size());
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, "tryAdvance(", 11);
@@ -15182,30 +15185,28 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L84:;
-    _sm_expr164 = simse_lenOf(_sm_args_3);
-    _sm_base187 = &calleeText;
-    fnIndex = ns1_findExtensionFn(self, _sm_base187, receiverExpr, _sm_expr164);
+    fnIndex = declared;
     _sm_expr2 = fnIndex >= 0;
     if (_sm_expr2) goto L109;
     goto L110;
     L109:;
     fn = simse_addressOf((*(simse_addressOf(self->functions)))[fnIndex]);
-    ns1_cgMethodStrArgs(&_sm_expr166, self, fn, &argNodes, &_sm_args_3);
-    ns1_cgLiteralBorrowFix(&fixedArgs, self, fn, &argNodes, &_sm_expr166);
-    _sm_base194 = simse_addressOf(fn->receiver);
-    _sm_expr167 = ns1_receiverArg(self, _sm_base194, receiverExpr);
-    ns1_cgReceiverArgs(&all, &_sm_expr167, &fixedArgs);
-    _sm_base201 = simse_addressOf(fn->name);
-    ns1_qualify(&qualifyText5, self, simse_addressOf(fn->packageName), _sm_base201);
+    ns1_cgMethodStrArgs(&_sm_expr164, self, fn, &argNodes, &_sm_args_3);
+    ns1_cgLiteralBorrowFix(&fixedArgs, self, fn, &argNodes, &_sm_expr164);
+    _sm_base192 = simse_addressOf(fn->receiver);
+    _sm_expr165 = ns1_receiverArg(self, _sm_base192, receiverExpr);
+    ns1_cgReceiverArgs(&all, &_sm_expr165, &fixedArgs);
+    _sm_base199 = simse_addressOf(fn->name);
+    ns1_qualify(&qualifyText5, self, simse_addressOf(fn->packageName), _sm_base199);
     ns2_xmlChildren(&explicitArgs, callee, ns3_AstNodeKind::TypeArg);
     _sm_expr18 = simse_lenOf(explicitArgs);
     _sm_expr2 = _sm_expr18 > 0;
     if (_sm_expr2) goto L111;
     goto L112;
     L111:;
-    _sm_base203 = _sm_base201;
-    _sm_base205 = &explicitArgs;
-    ns1_typeArgsString(&explicitText, self, _sm_base203, _sm_base205);
+    _sm_base201 = _sm_base199;
+    _sm_base203 = &explicitArgs;
+    ns1_typeArgsString(&explicitText, self, _sm_base201, _sm_base203);
     _sm_expr13.resize(4 + qualifyText5.size() + explicitText.size() + all.size());
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, qualifyText5.data(), qualifyText5.size());
@@ -15232,27 +15233,27 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L110:;
-    _sm_expr172 = simse_lenOf(_sm_args_3);
-    _sm_base210 = &calleeText;
-    extIndex = ns1_findNativeExt(self, _sm_base210, receiverExpr, _sm_expr172);
+    _sm_expr170 = simse_lenOf(_sm_args_3);
+    _sm_base208 = &calleeText;
+    extIndex = ns1_findNativeExt(self, _sm_base208, receiverExpr, _sm_expr170);
     _sm_expr2 = extIndex >= 0;
     if (_sm_expr2) goto L113;
     goto L114;
     L113:;
     _sm_extensions_2 = simse_dict_getPtr((*(simse_addressOf(self->nativeExtensions))), calleeText);
     ext = simse_addressOf((*_sm_extensions_2)[extIndex]);
-    _sm_base213 = simse_addressOf(self->referencedNames);
-    _sm_base214 = ext->symbol;
-    simse_dict_insert((*_sm_base213), _sm_base214, true);
-    _sm_base215 = simse_addressOf(ext->receiver);
-    ns1_nativeReceiverArg(&_sm_expr174, self, _sm_base215, receiverExpr);
-    ns1_cgReceiverArgs(&_sm_all_2, &_sm_expr174, &_sm_args_3);
+    _sm_base211 = simse_addressOf(self->referencedNames);
+    _sm_base212 = ext->symbol;
+    simse_dict_insert((*_sm_base211), _sm_base212, true);
+    _sm_base213 = simse_addressOf(ext->receiver);
+    ns1_nativeReceiverArg(&_sm_expr172, self, _sm_base213, receiverExpr);
+    ns1_cgReceiverArgs(&_sm_all_2, &_sm_expr172, &_sm_args_3);
     extSymbolText = simse_addressOf(ext->symbol);
-    _sm_base221 = *(extSymbolText);
-    _sm_expr13.resize(2 + _sm_base221.size() + _sm_all_2.size());
+    _sm_base219 = *(extSymbolText);
+    _sm_expr13.resize(2 + _sm_base219.size() + _sm_all_2.size());
     __sm_catP = simse_str_data(&_sm_expr13);
-    std::memcpy(__sm_catP, _sm_base221.data(), _sm_base221.size());
-    __sm_catP = __sm_catP + _sm_base221.size();
+    std::memcpy(__sm_catP, _sm_base219.data(), _sm_base219.size());
+    __sm_catP = __sm_catP + _sm_base219.size();
     *__sm_catP = (char) ('(');
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, _sm_all_2.data(), _sm_all_2.size());
@@ -15260,11 +15261,11 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L114:;
-    _sm_base223 = &calleeText;
-    _sm_base224 = &_sm_args_3;
-    ns1_protocolCall(&protocolText, self, receiverExpr, _sm_base223, _sm_base224);
+    _sm_base221 = &calleeText;
+    _sm_base222 = &_sm_args_3;
+    ns1_protocolCall(&protocolText, self, receiverExpr, _sm_base221, _sm_base222);
     _sm_expr23 = simse_spanOfStr(&protocolText);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L115;
     goto L116;
     L115:;
@@ -15272,17 +15273,17 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     L116:;
     ns1_bareTypeParamReceiver(&bareParam, self, receiverExpr);
     _sm_expr23 = simse_spanOfStr(&bareParam);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L117;
     goto L118;
     L117:;
-    _sm_base227 = simse_addressOf(self->activeConstraints);
-    _sm_expr2 = simse_dict_has((*_sm_base227), bareParam);
+    _sm_base225 = simse_addressOf(self->activeConstraints);
+    _sm_expr2 = simse_dict_has((*_sm_base225), bareParam);
     if (_sm_expr2) goto L119;
     goto L120;
     L119:;
-    _sm_expr181.resize(85 + bareParam.size() + calleeText.size());
-    __sm_catP = simse_str_data(&_sm_expr181);
+    _sm_expr179.resize(85 + bareParam.size() + calleeText.size());
+    __sm_catP = simse_str_data(&_sm_expr179);
     std::memcpy(__sm_catP, "unsupported: no protocol of '", 29);
     __sm_catP = __sm_catP + 29;
     std::memcpy(__sm_catP, bareParam.data(), bareParam.size());
@@ -15292,11 +15293,11 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     std::memcpy(__sm_catP, calleeText.data(), calleeText.size());
     __sm_catP = __sm_catP + calleeText.size();
     std::memcpy(__sm_catP, "'; add it to a protocol in the 'when' clause", 44);
-    ns1_fail(self, e, &_sm_expr181);
+    ns1_fail(self, e, &_sm_expr179);
     goto L121;
     L120:;
-    _sm_expr182.resize(78 + calleeText.size() + bareParam.size() + bareParam.size() + bareParam.size());
-    __sm_catP = simse_str_data(&_sm_expr182);
+    _sm_expr180.resize(78 + calleeText.size() + bareParam.size() + bareParam.size() + bareParam.size());
+    __sm_catP = simse_str_data(&_sm_expr180);
     std::memcpy(__sm_catP, "unsupported: '", 14);
     __sm_catP = __sm_catP + 14;
     std::memcpy(__sm_catP, calleeText.data(), calleeText.size());
@@ -15314,14 +15315,14 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     std::memcpy(__sm_catP, bareParam.data(), bareParam.size());
     __sm_catP = __sm_catP + bareParam.size();
     std::memcpy(__sm_catP, ": P'", 4);
-    ns1_fail(self, e, &_sm_expr182);
+    ns1_fail(self, e, &_sm_expr180);
     L121:;
     return __sm_stringTable[611];
     L118:;
-    _sm_base234 = &calleeText;
-    ns1_memberAccess(&memberAccessText, self, receiverExpr, _sm_base234);
-    _sm_base237 = __sm_stringTable[1438];
-    ns1_cgJoin(&cgJoinText7, &_sm_args_3, &_sm_base237);
+    _sm_base232 = &calleeText;
+    ns1_memberAccess(&memberAccessText, self, receiverExpr, _sm_base232);
+    _sm_base235 = __sm_stringTable[1439];
+    ns1_cgJoin(&cgJoinText7, &_sm_args_3, &_sm_base235);
     _sm_expr13.resize(2 + memberAccessText.size() + cgJoinText7.size());
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, memberAccessText.data(), memberAccessText.size());
@@ -15333,29 +15334,29 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L82:;
-    _sm_base240 = simse_addressOf(self->receiverFnNames);
-    _sm_expr2 = simse_dict_has((*_sm_base240), calleeText);
+    _sm_base238 = simse_addressOf(self->receiverFnNames);
+    _sm_expr2 = simse_dict_has((*_sm_base238), calleeText);
     if (_sm_expr2) goto L122;
     goto L123;
     L122:;
     byName = ns1_findReceiverFnByName(self, &calleeText);
-    _sm_receiver_2 = __sm_stringTable[1540];
+    _sm_receiver_2 = __sm_stringTable[1541];
     _sm_expr2 = byName >= 0;
     if (_sm_expr2) goto L124;
     goto L125;
     L124:;
     caller = simse_addressOf((*(simse_addressOf(self->functions)))[byName]);
-    _sm_base244 = simse_addressOf(caller->receiver);
-    _sm_receiver_2 = ns1_receiverArg(self, _sm_base244, receiverExpr);
+    _sm_base242 = simse_addressOf(caller->receiver);
+    _sm_receiver_2 = ns1_receiverArg(self, _sm_base242, receiverExpr);
     goto L126;
     L125:;
-    ns2_xmlEmptyNode(&_sm_expr186);
-    _sm_base246 = &_sm_expr186;
-    _sm_receiver_2 = ns1_expr(self, receiverExpr, 12, _sm_base246);
+    ns2_xmlEmptyNode(&_sm_expr184);
+    _sm_base244 = &_sm_expr184;
+    _sm_receiver_2 = ns1_expr(self, receiverExpr, 12, _sm_base244);
     L126:;
     ns1_cgReceiverArgs(&_sm_all_3, &_sm_receiver_2, &_sm_args_3);
-    ns1_functionPackage(&_sm_expr187, self, &calleeText);
-    ns1_qualify(&qualifyText6, self, &_sm_expr187, &calleeText);
+    ns1_functionPackage(&_sm_expr185, self, &calleeText);
+    ns1_qualify(&qualifyText6, self, &_sm_expr185, &calleeText);
     _sm_expr13.resize(2 + qualifyText6.size() + _sm_all_3.size());
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, qualifyText6.data(), qualifyText6.size());
@@ -15377,19 +15378,19 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     if (_sm_expr2) goto L129;
     goto L130;
     L129:;
-    _sm_base256 = simse_addressOf(self->referencedNames);
-    _sm_base257 = (simse_addressOf((*extensions)[0]))->symbol;
-    simse_dict_insert((*_sm_base256), _sm_base257, true);
-    ns2_xmlEmptyNode(&_sm_expr192);
-    _sm_base259 = &_sm_expr192;
-    _sm_expr193 = ns1_expr(self, receiverExpr, 12, _sm_base259);
-    ns1_cgReceiverArgs(&_sm_all_4, &_sm_expr193, &_sm_args_3);
+    _sm_base254 = simse_addressOf(self->referencedNames);
+    _sm_base255 = (simse_addressOf((*extensions)[0]))->symbol;
+    simse_dict_insert((*_sm_base254), _sm_base255, true);
+    ns2_xmlEmptyNode(&_sm_expr190);
+    _sm_base257 = &_sm_expr190;
+    _sm_expr191 = ns1_expr(self, receiverExpr, 12, _sm_base257);
+    ns1_cgReceiverArgs(&_sm_all_4, &_sm_expr191, &_sm_args_3);
     symbolText = simse_addressOf((simse_addressOf((*extensions)[0]))->symbol);
-    _sm_base265 = *(symbolText);
-    _sm_expr13.resize(2 + _sm_base265.size() + _sm_all_4.size());
+    _sm_base263 = *(symbolText);
+    _sm_expr13.resize(2 + _sm_base263.size() + _sm_all_4.size());
     __sm_catP = simse_str_data(&_sm_expr13);
-    std::memcpy(__sm_catP, _sm_base265.data(), _sm_base265.size());
-    __sm_catP = __sm_catP + _sm_base265.size();
+    std::memcpy(__sm_catP, _sm_base263.data(), _sm_base263.size());
+    __sm_catP = __sm_catP + _sm_base263.size();
     *__sm_catP = (char) ('(');
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, _sm_all_4.data(), _sm_all_4.size());
@@ -15397,10 +15398,10 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L130:;
-    _sm_base267 = &calleeText;
-    ns1_memberAccess(&memberAccessText2, self, receiverExpr, _sm_base267);
-    _sm_base270 = __sm_stringTable[1438];
-    ns1_cgJoin(&cgJoinText8, &_sm_args_3, &_sm_base270);
+    _sm_base265 = &calleeText;
+    ns1_memberAccess(&memberAccessText2, self, receiverExpr, _sm_base265);
+    _sm_base268 = __sm_stringTable[1439];
+    ns1_cgJoin(&cgJoinText8, &_sm_args_3, &_sm_base268);
     _sm_expr13.resize(2 + memberAccessText2.size() + cgJoinText8.size());
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, memberAccessText2.data(), memberAccessText2.size());
@@ -15412,8 +15413,8 @@ Str ns1_call(ns1_Emitter* self, ns3_AstXmlNode* e) {
     *__sm_catP = (char) (')');
     return _sm_expr13;
     L64:;
-    _sm_base274 = __sm_stringTable[425];
-    ns1_fail(self, e, &_sm_base274);
+    _sm_base272 = __sm_stringTable[425];
+    ns1_fail(self, e, &_sm_base272);
     return __sm_stringTable[611];
 }
 // src/codegen/CgCall.kt
@@ -15679,7 +15680,7 @@ void ns1_callSurfaceFromSyntax(ns11_IlCallSurface* _sm_out, ns1_Emitter* self, n
     _sm_expr8 = _sm_expr3;
     _sm_sc2:;
     receiverIsEnum = _sm_expr8;
-    baseName = __sm_stringTable[1540];
+    baseName = __sm_stringTable[1541];
     ns2_xmlKind(&_sm_expr5, receiverExpr);
     _sm_expr6 = ns3_AstNodeCategory::ExprName;
     _sm_expr3 = _sm_expr5 == _sm_expr6;
@@ -15736,6 +15737,49 @@ void ns1_callSurface(ns11_IlCallSurface* _sm_out, ns1_Emitter* self, ns3_AstXmlN
     ns1_callSurfaceFromSyntax(&_sm_expr2, self, receiverExpr, calleeText);
     *_sm_out = _sm_expr2;
     return;
+}
+// src/codegen/CgCall.kt
+ns11_IlMethod* ns1_ilCallRecord(ns1_Emitter* self, ns3_AstXmlNode* call) {
+    Bool _sm_expr1, _sm_expr2;
+    Str* _sm_expr3;
+    Opt<Int> stamped;
+    Int _sm_expr4;
+    ns11_IlMethod* _sm_expr5;
+    _sm_expr1 = ns1_ilCallIsRecorded(call);
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    return nullptr;
+    L2:;
+    _sm_expr3 = ns2_xmlAttr(call, ns3_AstNodeAttributeKind::IlCallRecord);
+    stamped = toInt(_sm_expr3);
+    _sm_expr4 = simse_optValue(simse_addressOf(stamped));
+    _sm_expr5 = simse_addressOf((*ns1_ilCallMethods)[_sm_expr4]);
+    return _sm_expr5;
+}
+// src/codegen/CgCall.kt
+Int ns1_memberDeclaration(ns1_Emitter* self, ns3_AstXmlNode* call, ns3_AstXmlNode* receiverExpr, Str calleeText, Int argCount) {
+    Str* _sm_base2;
+    ns11_IlMethod* record;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    record = ns1_ilCallRecord(self, call);
+    _sm_expr1 = record != nullptr;
+    if (_sm_expr1) goto L3;
+    goto L2;
+    L3:;
+    _sm_expr2 = record->declAt;
+    _sm_expr1 = _sm_expr2 >= 0;
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr2 = record->declAt;
+    return _sm_expr2;
+    L2:;
+    _sm_base2 = &calleeText;
+    _sm_expr2 = ns1_findExtensionFn(self, _sm_base2, receiverExpr, argCount);
+    return _sm_expr2;
 }
 // src/codegen/CgCall.kt
 void ns1_resOptMemberName(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverExpr, Str* name) {
@@ -16083,7 +16127,7 @@ void ns1_addFunction(ns1_Emitter* self, ns3_AstXmlNode* decl, ns3_AstXmlNode* re
     _sm_base12 = *(file);
     _sm_base13 = *(templateParams);
     _sm_base14 = *(packageName);
-    _sm_expr8 = ns1_CgFn{_sm_base10, _sm_base11, _sm_base12, _sm_base13, prelude, _sm_base14, isMethod, name, isNative, _sm_expr4, isPure, _sm_expr7, __sm_stringTable[1540]};
+    _sm_expr8 = ns1_CgFn{_sm_base10, _sm_base11, _sm_base12, _sm_base13, prelude, _sm_base14, isMethod, name, isNative, _sm_expr4, isPure, _sm_expr7, __sm_stringTable[1541]};
     simse_list_append((*_sm_base6), _sm_expr8);
     _sm_base16 = simse_addressOf(self->functionsByName);
     named = simse_dict_getPtr((*_sm_base16), name);
@@ -16193,7 +16237,7 @@ void ns1_collectPackages(ns1_Emitter* self) {
     goto L1;
     L6:;
     _sm_expr3 = simse_spanOfStr(&pkg);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     goto L1;
     L5:;
@@ -16241,7 +16285,7 @@ void ns1_nsPrefix(Str* _sm_out, ns1_Emitter* self, Str* packageName) {
     *_sm_out = _sm_expr2;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgCore.kt
@@ -16273,7 +16317,7 @@ void ns1_typePackage(Str* _sm_out, ns1_Emitter* self, Str* name) {
     *_sm_out = _sm_expr2;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgCore.kt
@@ -16291,7 +16335,7 @@ void ns1_functionPackage(Str* _sm_out, ns1_Emitter* self, Str* name) {
     *_sm_out = _sm_expr2;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgCore.kt
@@ -16502,7 +16546,7 @@ void ns1_collect(ns1_Emitter* self) {
     L27:;
     ns18_semaBaseName(&baseName, decl);
     _sm_expr40 = simse_spanOfStr(&baseName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr40), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr40), __sm_stringTable[1541]));
     if (_sm_expr2) goto L29;
     goto L30;
     L29:;
@@ -16994,7 +17038,7 @@ void ns1_collectFreshHandles(ns1_Emitter* self) {
     _sm_expr7 = self->failed;
     if (_sm_expr7) goto L5;
     _sm_expr11 = simse_spanOfStr(&text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]);
     if (_sm_expr1) goto L5;
     ns1_qualify(&twinKey, self, simse_addressOf(_sm_fn_2->packageName), &twinName);
     _sm_base17 = simse_addressOf(self->sretFns);
@@ -17159,7 +17203,7 @@ void ns1_collectSretFns(ns1_Emitter* self) {
     _sm_expr10 = self->failed;
     if (_sm_expr10) goto L19;
     _sm_expr29 = simse_spanOfStr(&text);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr29), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr29), __sm_stringTable[1541]));
     if (_sm_expr2) goto L30;
     goto L19;
     L30:;
@@ -17198,7 +17242,7 @@ void ns1_computeMachineSuffixes(ns1_Emitter* self) {
     L1:;
     _sm_expr2 = tryAdvance(&_sm_for20, &fn);
     if (!(_sm_expr2)) goto L2;
-    fn->machineSuffix = __sm_stringTable[1540];
+    fn->machineSuffix = __sm_stringTable[1541];
     _sm_expr2 = ns18_semMachineYielder(simse_addressOf(fn->decl));
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L1;
@@ -17392,7 +17436,7 @@ void ns1_templateClause(Str* _sm_out, ns1_Emitter* self, List<Str>* params) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     parts = List<Str>();
@@ -17410,7 +17454,7 @@ void ns1_templateClause(Str* _sm_out, ns1_Emitter* self, List<Str>* params) {
     simse_list_append(parts, _sm_expr5);
     goto L3;
     L4:;
-    _sm_base3 = __sm_stringTable[1438];
+    _sm_base3 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &parts, &_sm_base3);
     _sm_expr6.resize(11 + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr6);
@@ -17489,7 +17533,7 @@ void ns1_typeArgsString(Str* _sm_out, ns1_Emitter* self, Str* baseName, List<ns3
     rendered[0] = _sm_base1;
     rendered[1] = first;
     L4:;
-    _sm_base4 = __sm_stringTable[1438];
+    _sm_base4 = __sm_stringTable[1439];
     ns1_cgJoin(&first, &rendered, &_sm_base4);
     *_sm_out = first;
     return;
@@ -17769,7 +17813,7 @@ Str ns1_type(ns1_Emitter* self, ns3_AstXmlNode* typeExpr) {
     simse_list_append(params, _sm_expr33);
     goto L28;
     L29:;
-    _sm_base20 = __sm_stringTable[1438];
+    _sm_base20 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &params, &_sm_base20);
     _sm_expr8.resize(8 + ret.size() + cgJoinText2.size());
     __sm_catP = simse_str_data(&_sm_expr8);
@@ -17791,7 +17835,7 @@ Str ns1_type(ns1_Emitter* self, ns3_AstXmlNode* typeExpr) {
     L31:;
     name = *(ns2_xmlAttr(typeExpr, ns3_AstNodeAttributeKind::Name));
     _sm_expr37 = simse_spanOfStr(&name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr37), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr37), __sm_stringTable[1541]);
     if (_sm_expr2) goto L33;
     goto L34;
     L33:;
@@ -18003,7 +18047,7 @@ Str ns1_machineName(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     receiver = ns2_xmlChildPtr(decl, ns3_AstNodeKind::Receiver);
     ns1_outerTypeName(&outer, self, receiver);
     _sm_expr1 = simse_spanOfStr(&outer);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -18028,7 +18072,7 @@ void ns1_outerTypeName(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* typeNode
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     node = *(typeNode);
@@ -18060,7 +18104,7 @@ void ns1_outerTypeName(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* typeNode
     if (_sm_expr1) goto L10;
     goto L11;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L11:;
     _sm_expr11 = ns2_xmlAttr(&node, ns3_AstNodeAttributeKind::Name);
@@ -18117,7 +18161,7 @@ void ns1_collectTypeNames(ns1_Emitter* self, ns3_AstXmlNode* node) {
     L2:;
     name = *(ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Name));
     _sm_expr15 = simse_spanOfStr(&name);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1541]));
     if (_sm_expr2) goto L9;
     goto L15;
     L9:;
@@ -18199,7 +18243,7 @@ void ns1_computeEmittedTypes(Dictionary<Str, Bool>* _sm_out, ns1_Emitter* self) 
     goto L8;
     L9:;
     _sm_expr5 = simse_spanOfStr(&pkg);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     L8:;
     _sm_base8 = *_sm_name_2;
@@ -18298,7 +18342,7 @@ Bool ns1_gatherTypeNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str
     added = false;
     name = ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Name);
     _sm_expr15 = simse_spanOfStr(name);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1541]));
     if (_sm_expr2) goto L9;
     goto L12;
     L9:;
@@ -18405,7 +18449,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     _sm_base1 = simse_addressOf(fn->decl);
     decl = _sm_base1;
     self->curDecl = *(_sm_base1);
-    self->curSretOut = __sm_stringTable[1540];
+    self->curSretOut = __sm_stringTable[1541];
     _sm_expr1 = fn->isNative;
     if (_sm_expr1) goto L1;
     goto L2;
@@ -18530,7 +18574,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     if (_sm_expr1) goto L19;
     goto L20;
     L19:;
-    _sm_base34 = __sm_stringTable[1438];
+    _sm_base34 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &tmplParams, &_sm_base34);
     yieldType.resize(2 + yieldClass.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&yieldType);
@@ -18676,7 +18720,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     L52:;
     ns1_qualify(&fnName, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
     L53:;
-    _sm_base65 = __sm_stringTable[1438];
+    _sm_base65 = __sm_stringTable[1439];
     {
         Str _sm_sret475;
         ns1_cgJoin(&_sm_sret475, &params, &_sm_base65);
@@ -18701,7 +18745,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     simse_list_append(outParams, _sm_base67);
     goto L56;
     L57:;
-    _sm_base70 = __sm_stringTable[1438];
+    _sm_base70 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText3, &outParams, &_sm_base70);
     signature.resize(3 + ret.size() + fnName.size() + cgJoinText3.size());
     __sm_catP = simse_str_data(&signature);
@@ -18735,7 +18779,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     goto L63;
     L62:;
     _sm_expr5 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]));
     if (_sm_expr1) goto L64;
     goto L65;
     L64:;
@@ -18781,7 +18825,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     L72:;
     ns1_sourceComment(self, decl);
     _sm_expr5 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]));
     if (_sm_expr1) goto L73;
     goto L74;
     L73:;
@@ -18831,7 +18875,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     std::memcpy(__sm_catP, ", Str(argv[simse_argIndex]));", 29);
     ns1_line(self, 2, _sm_expr72);
     ns1_line(self, 2, __sm_stringTable[265]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     L79:;
     self->curReturnType = *(returnNode);
     if (sretThis) goto L80;
@@ -18840,7 +18884,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     self->curSretOut = __sm_stringTable[1047];
     goto L82;
     L81:;
-    self->curSretOut = __sm_stringTable[1540];
+    self->curSretOut = __sm_stringTable[1541];
     L82:;
     fnNameDiag = fn->name;
     _sm_expr73.resize(32 + fnNameDiag.size());
@@ -18930,7 +18974,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     std::memcpy(__sm_catP, headFinalDiag.data(), headFinalDiag.size());
     ns3_diagTrace(__sm_stringTable[991], _sm_expr89);
     L88:;
-    _sm_base122 = __sm_stringTable[1482];
+    _sm_base122 = __sm_stringTable[1483];
     _sm_expr1 = ns3_diagOn(&_sm_base122);
     if (_sm_expr1) goto L89;
     goto L90;
@@ -18954,7 +18998,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     std::memcpy(__sm_catP, opsDiag.data(), opsDiag.size());
     __sm_catP = __sm_catP + opsDiag.size();
     std::memcpy(__sm_catP, " op(s) extracted", 16);
-    ns3_diagTrace(__sm_stringTable[1482], _sm_expr93);
+    ns3_diagTrace(__sm_stringTable[1483], _sm_expr93);
     _sm_base132 = &unit;
     ns11_printIlUnit(&_sm_expr94, _sm_base132);
     simse_eprintln(_sm_expr94);
@@ -18974,7 +19018,7 @@ void ns1_emitFunction(ns1_Emitter* self, ns1_CgFn* fn, Bool prototypeOnly, ns18_
     L91:;
     return;
     L92:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
     _sm_expr25 = fn->packageName;
     _sm_expr26.resize(1 + _sm_expr25.size());
     __sm_catP = simse_str_data(&_sm_expr26);
@@ -19022,7 +19066,7 @@ void ns1_emitFreshTwin(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns
     ns18_SemBody semantics;
     ns11_IlFunction _sm_expr23;
     self->curDecl = *(simse_addressOf(fn->decl));
-    self->curSretOut = __sm_stringTable[1540];
+    self->curSretOut = __sm_stringTable[1541];
     ns1_setActiveTypeParams(self, simse_addressOf(fn->templateParams));
     ns1_setActiveConstraints(self, decl);
     self->machineIter = false;
@@ -19074,7 +19118,7 @@ void ns1_emitFreshTwin(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns
     __sm_catP = __sm_catP + _sm_expr7.size();
     std::memcpy(__sm_catP, "_v", 2);
     ns1_qualify(&twinName, self, simse_addressOf(fn->packageName), &_sm_expr8);
-    _sm_base20 = __sm_stringTable[1438];
+    _sm_base20 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &params, &_sm_base20);
     paramText.resize(9 + payloadText.size());
     __sm_catP = simse_str_data(&paramText);
@@ -19082,7 +19126,7 @@ void ns1_emitFreshTwin(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns
     __sm_catP = __sm_catP + payloadText.size();
     std::memcpy(__sm_catP, "* _sm_out", 9);
     _sm_expr9 = simse_spanOfStr(&cgJoinText);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1541]));
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
@@ -19161,14 +19205,14 @@ void ns1_emitFreshTwin(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns
     _sm_base46 = &finalBody;
     _sm_base47 = simse_addressOf(fn->file);
     ns1_emitBodyAt(self, _sm_base45, _sm_base46, _sm_base47, 1, true);
-    self->curTwinOut = __sm_stringTable[1540];
+    self->curTwinOut = __sm_stringTable[1541];
     _sm_expr1 = self->failed;
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     return;
     L14:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgEmitFn.kt
 void ns1_emitDeducedCallableOverload(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str ret, Str fnName, Bool prototypeOnly) {
@@ -19371,9 +19415,9 @@ void ns1_emitDeducedCallableOverload(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXml
     goto L32;
     L33:;
     ns1_templateClause(&tmpl, self, &all);
-    _sm_base36 = __sm_stringTable[1438];
+    _sm_base36 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &params, &_sm_base36);
-    _sm_base39 = __sm_stringTable[1438];
+    _sm_base39 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &args, &_sm_base39);
     if (prototypeOnly) goto L34;
     goto L35;
@@ -19401,7 +19445,7 @@ void ns1_emitDeducedCallableOverload(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXml
     goto L37;
     L36:;
     ns1_fnTemplateParams(&_sm_expr40, self, fn);
-    _sm_base44 = __sm_stringTable[1438];
+    _sm_base44 = __sm_stringTable[1439];
     ns1_cgJoin(&explicitText, &_sm_expr40, &_sm_base44);
     callee.resize(2 + fnName.size() + explicitText.size());
     __sm_catP = simse_str_data(&callee);
@@ -19458,7 +19502,7 @@ void ns1_emitDeducedCallableOverload(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXml
     std::memcpy(__sm_catP, ");", 2);
     ns1_line(self, 1, _sm_expr45);
     L40:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgEmitFn.kt
 void ns1_cgDeducedCallables(List<ns1_CgCallableArg>* _sm_out, ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl) {
@@ -19596,7 +19640,7 @@ void ns1_emitUninit(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns18_
     L4:;
     ns1_outerTypeName(&className, self, simse_addressOf(fn->receiver));
     _sm_expr3 = simse_spanOfStr(&className);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -19629,7 +19673,7 @@ void ns1_emitUninit(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns18_
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    _sm_base18 = __sm_stringTable[1438];
+    _sm_base18 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText3, _sm_base14, &_sm_base18);
     qualified.resize(2 + emittedName.size() + cgJoinText3.size());
     __sm_catP = simse_str_data(&qualified);
@@ -19654,7 +19698,7 @@ void ns1_emitUninit(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns18_
     ns1_templateClause(&tmpl, self, _sm_base14);
     ns1_sourceComment(self, decl);
     _sm_expr3 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
@@ -19728,7 +19772,7 @@ void ns1_emitUninit(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns18_
     self->selfKind = savedSelfKind;
     self->selfType = savedSelfType;
     self->curReturnType = savedReturn;
-    self->curSretOut = __sm_stringTable[1540];
+    self->curSretOut = __sm_stringTable[1541];
     self->nameKinds = savedKinds;
     self->localTypes = savedTypes;
     _sm_expr2 = self->failed;
@@ -19737,7 +19781,7 @@ void ns1_emitUninit(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, ns18_
     L13:;
     return;
     L14:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgEmitFn.kt
 void ns1_cgDiagStmt(Str* _sm_out, ns3_AstXmlNode* stmt) {
@@ -19758,7 +19802,7 @@ void ns1_cgDiagStmt(Str* _sm_out, ns3_AstXmlNode* stmt) {
     goto L2;
     L1:;
     init = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Init);
-    initText = __sm_stringTable[1509];
+    initText = __sm_stringTable[1510];
     _sm_expr4 = ns2_xmlIsEmpty(init);
     _sm_expr6 = !_sm_expr4;
     if (_sm_expr6) goto L3;
@@ -19796,7 +19840,7 @@ void ns1_cgDiagStmt(Str* _sm_out, ns3_AstXmlNode* stmt) {
     goto L6;
     L5:;
     cond = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Cond);
-    condText = __sm_stringTable[1509];
+    condText = __sm_stringTable[1510];
     _sm_expr4 = ns2_xmlIsEmpty(cond);
     _sm_expr6 = !_sm_expr4;
     if (_sm_expr6) goto L7;
@@ -19818,7 +19862,7 @@ void ns1_cgDiagStmt(Str* _sm_out, ns3_AstXmlNode* stmt) {
     return;
     L6:;
     _sm_expr17 = simse_spanOfStr(&name);
-    _sm_expr4 = (!equals(simse_addressOf(_sm_expr17), __sm_stringTable[1540]));
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr17), __sm_stringTable[1541]));
     if (_sm_expr4) goto L9;
     goto L10;
     L9:;
@@ -19847,7 +19891,7 @@ void ns1_cgDiagStmts(Str* _sm_out, List<ns3_AstXmlNode>* body) {
     Bool _sm_expr2;
     Span<ns3_AstXmlNode> _sm_expr5;
     ns3_AstXmlNode _sm_expr6;
-    out = __sm_stringTable[1528];
+    out = __sm_stringTable[1529];
     i = 0;
     L1:;
     _sm_expr1 = simse_lenOf((*body));
@@ -20093,7 +20137,7 @@ void ns1_emitStaticInit(ns1_Emitter* self) {
     L12:;
     return;
     L6:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgEmitType.kt
 Bool ns1_typeIsRaw(ns1_Emitter* self, ns3_AstXmlNode* decl) {
@@ -20159,7 +20203,7 @@ void ns1_emitForwardTypes(ns1_Emitter* self, Dictionary<Str, Bool>* emitted) {
     ns2_xmlTypeParamNames(&_sm_expr14, decl);
     ns1_templateClause(&tmpl, self, &_sm_expr14);
     _sm_expr15 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr15), __sm_stringTable[1541]));
     if (_sm_expr2) goto L14;
     goto L15;
     L14:;
@@ -20597,7 +20641,7 @@ void ns1_emitDataClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     ns1_line(self, 0, __sm_stringTable[618]);
     L10:;
     _sm_expr13 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]));
     if (_sm_expr2) goto L11;
     goto L12;
     L11:;
@@ -20652,7 +20696,7 @@ void ns1_emitDataClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     L17:;
     return;
     L18:;
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
     _sm_expr2 = !nativeLayout;
     if (_sm_expr2) goto L19;
     goto L20;
@@ -20703,7 +20747,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, emittedName.data(), emittedName.size());
     __sm_catP = __sm_catP + emittedName.size();
     *__sm_catP = (char) ('<');
-    _sm_base17 = __sm_stringTable[1438];
+    _sm_base17 = __sm_stringTable[1439];
     ns1_cgJoin(&_sm_expr9, &typeParams, &_sm_base17);
     _sm_expr10.resize(_sm_expr8.size() + _sm_expr9.size());
     __sm_catP = simse_str_data(&_sm_expr10);
@@ -20746,7 +20790,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     simse_list_append(managedArgs, _sm_expr18);
     goto L9;
     L10:;
-    _sm_base25 = __sm_stringTable[1438];
+    _sm_base25 = __sm_stringTable[1439];
     ns1_cgJoin(&_sm_expr8, &managedArgs, &_sm_base25);
     _sm_expr9.resize(15 + _sm_expr8.size());
     __sm_catP = simse_str_data(&_sm_expr9);
@@ -20758,7 +20802,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, _sm_expr9.data(), _sm_expr9.size());
     __sm_catP = __sm_catP + _sm_expr9.size();
     *__sm_catP = (char) ('>');
-    _sm_base28 = __sm_stringTable[1438];
+    _sm_base28 = __sm_stringTable[1439];
     ns1_cgJoin(&typeArgs, &typeParams, &_sm_base28);
     ns1_sourceComment(self, decl);
     ns1_line(self, 0, __sm_stringTable[618]);
@@ -20784,7 +20828,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     _sm_base36 = &tagType;
     _sm_base37 = &storageName;
     ns1_emitUnionStorageMembers(self, _sm_base35, _sm_base36, _sm_base37, managed);
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
     L13:;
     _sm_expr12 = self->failed;
     if (_sm_expr12) goto L14;
@@ -20816,7 +20860,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     __sm_catP = __sm_catP + typeArgs.size();
     std::memcpy(__sm_catP, "> {", 3);
     ns1_line(self, 0, _sm_expr23);
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
     goto L18;
     L17:;
     _sm_expr24.resize(12 + emittedName.size() + storageName.size());
@@ -20831,7 +20875,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     __sm_catP = __sm_catP + storageName.size();
     std::memcpy(__sm_catP, " {", 2);
     ns1_line(self, 0, _sm_expr24);
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
     L18:;
     ns1_line(self, 0, __sm_stringTable[660]);
     _sm_expr12 = self->failed;
@@ -20841,7 +20885,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     return;
     L20:;
     _sm_expr26 = simse_spanOfStr(&tmpl);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L21;
     goto L22;
     L21:;
@@ -20860,7 +20904,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, " tag) { return self._type == tag; }", 35);
     ns1_line(self, 0, _sm_expr28);
     _sm_expr26 = simse_spanOfStr(&tmpl);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L23;
     goto L24;
     L23:;
@@ -20879,7 +20923,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, " tag) { return self->_type == tag; }", 36);
     ns1_line(self, 0, _sm_expr31);
     _sm_expr26 = simse_spanOfStr(&tmpl);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L25;
     goto L26;
     L25:;
@@ -20898,7 +20942,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, " tag) { return self._type != tag; }", 35);
     ns1_line(self, 0, _sm_expr34);
     _sm_expr26 = simse_spanOfStr(&tmpl);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L27;
     goto L28;
     L27:;
@@ -20985,7 +21029,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     return;
     L41:;
     _sm_expr26 = simse_spanOfStr(&tmpl);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L42;
     goto L43;
     L42:;
@@ -21008,7 +21052,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     _sm_base75 = &fields;
     ns1_unionInitConstraint(&constraint, self, _sm_base75, _sm_expr65);
     _sm_expr26 = simse_spanOfStr(&constraint);
-    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr12 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     if (_sm_expr12) goto L48;
     goto L49;
     L48:;
@@ -21031,7 +21075,7 @@ void ns1_emitUnionClass(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     std::memcpy(__sm_catP, ") {", 3);
     ns1_line(self, 0, _sm_expr68);
     ns1_emitUnionMethodBody(self, method, &methodName, &tagType);
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
     goto L29;
     L30:;
 }
@@ -21049,7 +21093,7 @@ void ns1_unionInitConstraint(Str* _sm_out, ns1_Emitter* self, List<ns3_AstXmlNod
     Span<Str> _sm_expr11;
     Span_iter_yieldable<Str> _sm_for19;
     earlier = List<Str>();
-    armType = __sm_stringTable[1540];
+    armType = __sm_stringTable[1541];
     _sm_expr1 = simse_spanOf(fields);
     _sm_for18 = iter(simse_addressOf(_sm_expr1));
     ns3_AstXmlNode* field;
@@ -21072,14 +21116,14 @@ void ns1_unionInitConstraint(Str* _sm_out, ns1_Emitter* self, List<ns3_AstXmlNod
     goto L1;
     L2:;
     _sm_expr7 = simse_spanOfStr(&armType);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]);
     if (_sm_expr2) goto L5;
     _sm_expr9 = simse_lenOf(earlier);
     _sm_expr2 = _sm_expr9 == 0;
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     conditions = List<Str>();
@@ -21259,7 +21303,7 @@ void ns1_emitUnionMethodBody(ns1_Emitter* self, ns3_AstXmlNode* method, Str* met
     __sm_catP = __sm_catP + fieldName.size();
     *__sm_catP = (char) (';');
     ns1_line(self, 2, _sm_expr17);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     ns1_line(self, 1, __sm_stringTable[628]);
 }
 // src/codegen/CgEmitType.kt
@@ -21287,9 +21331,9 @@ void ns1_emitUnionStorageTemplate(ns1_Emitter* self, List<ns3_AstXmlNode>* field
     simse_list_append(paramParts, _sm_expr3);
     goto L1;
     L2:;
-    _sm_base4 = __sm_stringTable[1438];
+    _sm_base4 = __sm_stringTable[1439];
     ns1_cgJoin(&paramsText, &paramParts, &_sm_base4);
-    _sm_base6 = __sm_stringTable[1438];
+    _sm_base6 = __sm_stringTable[1439];
     ns1_cgJoin(&typeArgs, typeParams, &_sm_base6);
     _sm_base8 = *(storageName);
     _sm_expr4.resize(36 + paramsText.size() + _sm_base8.size());
@@ -21322,7 +21366,7 @@ void ns1_emitUnionStorageTemplate(ns1_Emitter* self, List<ns3_AstXmlNode>* field
     std::memcpy(__sm_catP, "> {", 3);
     ns1_line(self, 0, _sm_expr5);
     ns1_emitUnionStorageMembers(self, fields, tagType, storageName, false);
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
     _sm_base14 = *(storageName);
     _sm_expr6.resize(29 + paramsText.size() + _sm_base14.size() + typeArgs.size());
     __sm_catP = simse_str_data(&_sm_expr6);
@@ -21341,7 +21385,7 @@ void ns1_emitUnionStorageTemplate(ns1_Emitter* self, List<ns3_AstXmlNode>* field
     std::memcpy(__sm_catP, "> {", 3);
     ns1_line(self, 0, _sm_expr6);
     ns1_emitUnionStorageMembers(self, fields, tagType, storageName, true);
-    ns1_line(self, 0, __sm_stringTable[1497]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
 }
 // src/codegen/CgEmitType.kt
 void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields, Str* tagType, Str* storageName, Bool managed) {
@@ -21398,7 +21442,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     ns1_line(self, 2, _sm_expr7);
     goto L3;
     L4:;
-    ns1_line(self, 1, __sm_stringTable[1497]);
+    ns1_line(self, 1, __sm_stringTable[1498]);
     L2:;
     _sm_base10 = *(storageName);
     _sm_expr8.resize(5 + _sm_base10.size());
@@ -21458,9 +21502,9 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     ns1_line(self, 2, __sm_stringTable[475]);
     ns1_line(self, 3, __sm_stringTable[459]);
     ns1_line(self, 3, __sm_stringTable[458]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
     ns1_line(self, 2, __sm_stringTable[720]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     _sm_base28 = *(storageName);
     _sm_base29 = *(storageName);
     _sm_expr13.resize(32 + _sm_base28.size() + _sm_base29.size());
@@ -21476,9 +21520,9 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     ns1_line(self, 2, __sm_stringTable[475]);
     ns1_line(self, 3, __sm_stringTable[459]);
     ns1_line(self, 3, __sm_stringTable[460]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
     ns1_line(self, 2, __sm_stringTable[720]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     ns1_line(self, 1, __sm_stringTable[462]);
     ns1_line(self, 2, __sm_stringTable[456]);
     _sm_expr14 = simse_spanOf(fields);
@@ -21507,7 +21551,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     goto L7;
     L8:;
     ns1_line(self, 3, __sm_stringTable[624]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
     _sm_base36 = *(tagType);
     _sm_expr17.resize(21 + _sm_base36.size());
     __sm_catP = simse_str_data(&_sm_expr17);
@@ -21517,7 +21561,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     __sm_catP = __sm_catP + _sm_base36.size();
     std::memcpy(__sm_catP, "::None;", 7);
     ns1_line(self, 2, _sm_expr17);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     _sm_base39 = *(storageName);
     _sm_expr18.resize(30 + _sm_base39.size());
     __sm_catP = simse_str_data(&_sm_expr18);
@@ -21573,8 +21617,8 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     goto L9;
     L10:;
     ns1_line(self, 3, __sm_stringTable[624]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     _sm_base48 = *(storageName);
     _sm_expr23.resize(24 + _sm_base48.size());
     __sm_catP = simse_str_data(&_sm_expr23);
@@ -21630,8 +21674,8 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     goto L11;
     L12:;
     ns1_line(self, 3, __sm_stringTable[624]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     L6:;
     _sm_expr28 = simse_spanOf(fields);
     _sm_for27 = iter(simse_addressOf(_sm_expr28));
@@ -21705,7 +21749,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     std::memcpy(__sm_catP, " = std::move(value);", 20);
     ns1_line(self, 3, _sm_expr37);
     ns1_line(self, 3, __sm_stringTable[1075]);
-    ns1_line(self, 2, __sm_stringTable[1539]);
+    ns1_line(self, 2, __sm_stringTable[1540]);
     ns1_line(self, 2, __sm_stringTable[459]);
     _sm_base72 = *(tagType);
     _sm_expr38.resize(11 + _sm_base72.size() + _sm_fieldName_5.size());
@@ -21733,7 +21777,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     std::memcpy(__sm_catP, "(std::move(value));", 19);
     ns1_line(self, 2, _sm_expr39);
     L17:;
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     goto L13;
     L14:;
     ns1_line(self, 1, __sm_stringTable[609]);
@@ -21753,7 +21797,7 @@ void ns1_emitUnionStorageMembers(ns1_Emitter* self, List<ns3_AstXmlNode>* fields
     std::memcpy(__sm_catP, "::None;", 7);
     ns1_line(self, 2, _sm_expr40);
     L20:;
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
 }
 // src/codegen/CgEmitType.kt
 Bool ns1_unionArmManaged(ns1_Emitter* self, ns3_AstXmlNode* typeNode) {
@@ -21962,7 +22006,7 @@ void ns1_emitEnum(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     ns2_xmlTypeParamNames(&_sm_expr1, decl);
     ns1_templateClause(&tmpl, self, &_sm_expr1);
     _sm_expr2 = simse_spanOfStr(&tmpl);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1541]));
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -22001,7 +22045,7 @@ void ns1_emitEnum(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     L4:;
     ns1_typePackage(&_sm_expr10, self, &name);
     ns1_qualify(&qualifyText2, self, &_sm_expr10, &name);
-    _sm_base19 = __sm_stringTable[1438];
+    _sm_base19 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &parts, &_sm_base19);
     _sm_expr11.resize(17 + qualifyText2.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr11);
@@ -22098,7 +22142,7 @@ void ns1_emitTypeAlias(ns1_Emitter* self, ns3_AstXmlNode* decl) {
     ns2_xmlTypeParamNames(&_sm_expr5, decl);
     ns1_templateClause(&tmpl, self, &_sm_expr5);
     _sm_expr6 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]));
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -22155,7 +22199,7 @@ void ns1_emitNativeDeclarations(ns1_Emitter* self) {
     ns2_xmlTypeParamNames(&_sm_expr5, &decl);
     ns1_setActiveTypeParams(self, &_sm_expr5);
     _sm_base7 = simse_addressOf(nativeInfo->symbol);
-    _sm_base9 = __sm_stringTable[1449];
+    _sm_base9 = __sm_stringTable[1450];
     _sm_expr6 = find(_sm_base7, &_sm_base9);
     _sm_expr7 = -1;
     _sm_expr3 = _sm_expr6 != _sm_expr7;
@@ -22262,14 +22306,14 @@ void ns1_emitNativeDeclarations(ns1_Emitter* self) {
     ns2_xmlTypeParamNames(&_sm_expr26, &decl);
     ns1_templateClause(&tmpl, self, &_sm_expr26);
     _sm_expr18 = simse_spanOfStr(&tmpl);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr18), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr18), __sm_stringTable[1541]));
     if (_sm_expr3) goto L23;
     goto L24;
     L23:;
     ns1_line(self, 0, tmpl);
     L24:;
     nativeInfoSymbolText2 = simse_addressOf(nativeInfo->symbol);
-    _sm_base39 = __sm_stringTable[1438];
+    _sm_base39 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &paramTexts, &_sm_base39);
     _sm_base41 = *(nativeInfoSymbolText2);
     _sm_expr29.resize(4 + ret.size() + _sm_base41.size() + cgJoinText2.size());
@@ -22302,7 +22346,7 @@ void ns1_staticCallSymbol(Str* _sm_out, ns1_Emitter* self, Str* receiverName, St
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr2 = simse_spanOf(extensions);
@@ -22321,7 +22365,7 @@ void ns1_staticCallSymbol(Str* _sm_out, ns1_Emitter* self, Str* receiverName, St
     *_sm_out = _sm_expr4;
     return;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgEmitType.kt
@@ -22506,7 +22550,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     L3:;
     ns18_semaBaseName(&baseName, node);
     _sm_expr8 = simse_spanOfStr(&baseName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
@@ -22526,7 +22570,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     memberName = *(ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Name));
     ns2_xmlChild(&memberType, node, ns3_AstNodeKind::Type);
     _sm_expr8 = simse_spanOfStr(&memberName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L12;
     goto L11;
     L12:;
@@ -22543,7 +22587,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     L13:;
     declName = *(ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Name));
     _sm_expr8 = simse_spanOfStr(&declName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L15;
     goto L22;
     L15:;
@@ -22578,7 +22622,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     op = *(ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Op));
     ns18_semBinaryOperatorName(&binaryName, &op);
     _sm_expr8 = simse_spanOfStr(&binaryName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L25;
     goto L28;
     L25:;
@@ -22601,7 +22645,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     callee = ns2_xmlChildPtr(node, ns3_AstNodeKind::Callee);
     name = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
     _sm_expr8 = simse_spanOfStr(&name);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L32;
     goto L37;
     L32:;
@@ -22641,7 +22685,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     _sm_expr51 = ns2_xmlAttr(recv, ns3_AstNodeAttributeKind::Name);
     ns1_staticCallSymbol(&symbol, self, _sm_expr51, &name);
     _sm_expr8 = simse_spanOfStr(&symbol);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr3) goto L43;
     goto L44;
     L43:;
@@ -22750,7 +22794,7 @@ void ns1_emitResourceTable(ns1_Emitter* self) {
     __sm_catP = __sm_catP + sizeText.size();
     *__sm_catP = (char) (';');
     ns1_line(self, 0, _sm_expr9);
-    ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
 }
 // src/codegen/CgEmitType.kt
 void ns1_emitStringTable(ns1_Emitter* self) {
@@ -22870,7 +22914,7 @@ void ns1_emitStringTable(ns1_Emitter* self) {
     goto L15;
     L16:;
     ns1_line(self, 0, packed);
-    ns1_line(self, 0, __sm_stringTable[1515]);
+    ns1_line(self, 0, __sm_stringTable[1516]);
     ns1_cgIntListText(&cgIntListTextText2, &startStream);
     _sm_expr23.resize(37 + element.size() + cgIntListTextText2.size());
     __sm_catP = simse_str_data(&_sm_expr23);
@@ -22915,9 +22959,9 @@ void ns1_emitStringTable(ns1_Emitter* self) {
     ns1_line(self, 2, __sm_stringTable[96]);
     ns1_line(self, 2, __sm_stringTable[82]);
     ns1_line(self, 3, __sm_stringTable[539]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     ns1_line(self, 0, __sm_stringTable[439]);
-    ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
 }
 // src/codegen/CgEmitType.kt
 Bool ns1_reachesPreludeBody(ns1_Emitter* self, ns1_CgFn* fn) {
@@ -22943,7 +22987,7 @@ Bool ns1_reachesPreludeBody(ns1_Emitter* self, ns1_CgFn* fn) {
     L4:;
     ns1_outerTypeName(&receiverName, self, simse_addressOf(fn->receiver));
     _sm_expr5 = simse_spanOfStr(&receiverName);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -23025,7 +23069,7 @@ Bool ns1_preludeReceiverNamed(ns1_Emitter* self, Str* name) {
     if (_sm_expr2) goto L1;
     ns1_outerTypeName(&otherReceiver, self, simse_addressOf(other->receiver));
     _sm_expr7 = simse_spanOfStr(&otherReceiver);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr2) goto L10;
     goto L1;
     L10:;
@@ -23063,7 +23107,7 @@ void ns1_collectInitByValueTypes(ns1_Emitter* self) {
     L3:;
     ns1_outerTypeName(&recv, self, simse_addressOf(fn->receiver));
     _sm_expr3 = simse_spanOfStr(&recv);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     goto L1;
     L5:;
@@ -23083,7 +23127,7 @@ void ns1_collectInitByValueTypes(ns1_Emitter* self) {
     if (!(_sm_expr2)) goto L10;
     ns1_outerTypeName(&_sm_recv_2, self, simse_addressOf(ext->receiver));
     _sm_expr3 = simse_spanOfStr(&_sm_recv_2);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L11;
     goto L9;
     L11:;
@@ -23194,7 +23238,7 @@ void ns1_collectProgramNames(ns1_Emitter* self) {
     if (_sm_expr2) goto L15;
     ns1_outerTypeName(&receiverName, self, simse_addressOf(fn->receiver));
     _sm_expr16 = simse_spanOfStr(&receiverName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr2) goto L24;
     goto L15;
     L24:;
@@ -23228,7 +23272,7 @@ void ns1_collectProgramNames(ns1_Emitter* self) {
     ns1_cgGeneratorArg(&section, &genArgs, 0);
     ns1_cgGeneratorArg(&symbol, &genArgs, 1);
     _sm_expr16 = simse_spanOfStr(&section);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]);
     if (_sm_expr2) goto L25;
     _sm_base49 = simse_addressOf(self->referencedNames);
     _sm_base50 = _sm_fn_2->name;
@@ -23297,7 +23341,7 @@ void ns1_collectProgramNames(ns1_Emitter* self) {
     _sm_expr45 = ns2_xmlAttr(_sm_base59, ns3_AstNodeAttributeKind::GeneratorArgs);
     ns1_cgGeneratorArg(&_sm_section_2, _sm_expr45, 0);
     _sm_expr16 = simse_spanOfStr(&_sm_section_2);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr2) goto L54;
     goto L55;
     L54:;
@@ -23359,14 +23403,14 @@ Str ns1_expr(ns1_Emitter* self, ns3_AstXmlNode* e, Int minPrec, ns3_AstXmlNode* 
     L2:;
     ns1_cgSubtypeText(&subtypeText, self, e, expected);
     _sm_expr4 = simse_spanOfStr(&subtypeText);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]));
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     return subtypeText;
     L4:;
     p = ns1_cgPrecedence(e);
-    s = __sm_stringTable[1540];
+    s = __sm_stringTable[1541];
     _sm_expr1 = p < minPrec;
     if (_sm_expr1) goto L5;
     goto L6;
@@ -23455,7 +23499,7 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns2_xmlKind(&expectedKind, expected);
@@ -23490,17 +23534,17 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L11:;
     _sm_base5 = simse_addressOf(self->types);
     ns18_semClassTypeName(&expectedName, _sm_base5, &expectedPointee);
     _sm_expr12 = simse_spanOfStr(&expectedName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1541]);
     if (_sm_expr2) goto L13;
     goto L14;
     L13:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L14:;
     ns1_inferType(&have, self, e);
@@ -23508,7 +23552,7 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     if (_sm_expr2) goto L15;
     goto L16;
     L15:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L16:;
     valueSource = e;
@@ -23523,7 +23567,7 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     if (wantPointer) goto L19;
     goto L20;
     L19:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L20:;
     operand = ns2_xmlChildPtr(e, ns3_AstNodeKind::Operand);
@@ -23532,12 +23576,12 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     L18:;
     ns18_semClassTypeName(&haveName, _sm_base5, &valueType);
     _sm_expr12 = simse_spanOfStr(&haveName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1541]);
     if (_sm_expr2) goto L22;
     _sm_expr2 = ns18_semDerivesFromName(_sm_base5, &haveName, &expectedName);
     if (_sm_expr2) goto L23;
     L22:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L23:;
     if (wantPointer) goto L25;
@@ -23655,11 +23699,11 @@ void ns1_cgSubtypeText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* e, ns3_A
     _sm_base36 = &expectedName;
     ns1_cgSliceText(&slice, self, valueSource, _sm_base35, _sm_base36);
     _sm_expr12 = simse_spanOfStr(&slice);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1541]);
     if (_sm_expr2) goto L37;
     goto L38;
     L37:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L38:;
     if (wantShared) goto L39;
@@ -23705,13 +23749,13 @@ void ns1_cgSliceText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* source, ns
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns2_xmlKind(&_sm_expr2, source);
     _sm_expr3 = ns3_AstNodeCategory::ExprCopy;
     copied = _sm_expr2 == _sm_expr3;
-    copiedText = __sm_stringTable[1540];
+    copiedText = __sm_stringTable[1541];
     if (copied) goto L3;
     goto L4;
     L3:;
@@ -23753,7 +23797,7 @@ void ns1_cgSliceText(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* source, ns
     simse_list_append(parts, _sm_expr10);
     goto L5;
     L6:;
-    _sm_base17 = __sm_stringTable[1438];
+    _sm_base17 = __sm_stringTable[1439];
     ns1_cgJoin(&fieldsText, &parts, &_sm_base17);
     sliceType = ns1_type(self, expectedPointee);
     _sm_expr11.resize(2 + sliceType.size() + fieldsText.size());
@@ -24490,7 +24534,7 @@ void ns1_protocolDispatchName(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* p
     Bool _sm_expr1;
     ns18_semProtocolName(&name, protocolDecl);
     ns18_semProtocolMethodName(&method, protocolDecl);
-    pkg = __sm_stringTable[1540];
+    pkg = __sm_stringTable[1541];
     found = simse_dict_getPtr((*(simse_addressOf(self->protocolPackages))), name);
     _sm_expr1 = found != nullptr;
     if (_sm_expr1) goto L1;
@@ -24702,7 +24746,7 @@ void ns1_collectProtocolReach(ns1_Emitter* self) {
     ns1_cgReceiverPattern(&_sm_expr11, fn);
     ns1_outerTypeName(&receiverName, self, &_sm_expr11);
     _sm_expr12 = simse_spanOfStr(&receiverName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr12), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr12), __sm_stringTable[1541]));
     if (_sm_expr3) goto L10;
     goto L5;
     L10:;
@@ -24772,7 +24816,7 @@ void ns1_cgNativeSymbol(Str* _sm_out, ns1_Emitter* self, ns1_CgFn* fn) {
     *_sm_out = _sm_expr10;
     return;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgProtocol.kt
@@ -24875,7 +24919,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     return;
     L16:;
     ns1_protocolDispatchName(&_sm_expr9, self, &protocolDecl);
-    _sm_base19 = __sm_stringTable[1438];
+    _sm_base19 = __sm_stringTable[1439];
     ns1_cgJoin(&_sm_expr10, &params, &_sm_base19);
     _sm_expr16.resize(1 + ret.size());
     __sm_catP = simse_str_data(&_sm_expr16);
@@ -24908,7 +24952,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     goto L20;
     L19:;
     _sm_expr21 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr21), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr21), __sm_stringTable[1541]));
     if (_sm_expr1) goto L21;
     goto L22;
     L21:;
@@ -24922,7 +24966,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     ns1_line(self, 0, _sm_expr23);
     return;
     L20:;
-    target = __sm_stringTable[1540];
+    target = __sm_stringTable[1541];
     _sm_expr1 = fn->isNative;
     if (_sm_expr1) goto L23;
     goto L24;
@@ -24933,7 +24977,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     ns1_qualify(&target, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
     L25:;
     _sm_expr21 = simse_spanOfStr(&target);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr21), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr21), __sm_stringTable[1541]);
     if (_sm_expr1) goto L26;
     goto L27;
     L26:;
@@ -24959,7 +25003,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     std::memcpy(__sm_catP, target.data(), target.size());
     __sm_catP = __sm_catP + target.size();
     *__sm_catP = (char) ('<');
-    _sm_base42 = __sm_stringTable[1438];
+    _sm_base42 = __sm_stringTable[1439];
     ns1_cgJoin(&_sm_expr10, _sm_base24, &_sm_base42);
     _sm_expr16.resize(_sm_expr9.size() + _sm_expr10.size());
     __sm_catP = simse_str_data(&_sm_expr16);
@@ -24973,7 +25017,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     *__sm_catP = (char) ('>');
     L29:;
     _sm_expr21 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr21), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr21), __sm_stringTable[1541]));
     if (_sm_expr1) goto L30;
     goto L31;
     L30:;
@@ -24985,7 +25029,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     __sm_catP = __sm_catP + signature.size();
     std::memcpy(__sm_catP, " {", 2);
     ns1_line(self, 0, _sm_expr35);
-    _sm_base46 = __sm_stringTable[1438];
+    _sm_base46 = __sm_stringTable[1439];
     ns1_cgJoin(&argsText, &args, &_sm_base46);
     ns1_qualify(&implKey, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
     _sm_expr21 = simse_spanOfStr(&ret);
@@ -25070,7 +25114,7 @@ void ns1_emitProtocolDispatch(ns1_Emitter* self, ns1_CgProtocolImpl* impl, Bool 
     std::memcpy(__sm_catP, ");", 2);
     ns1_line(self, 1, _sm_expr52);
     L39:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgProtocol.kt
 void ns1_cgFoldTypeAliases(Str* _sm_out, Str* text) {
@@ -25081,7 +25125,7 @@ void ns1_cgFoldTypeAliases(Str* _sm_out, Str* text) {
     Bool _sm_expr1;
     Span<Char> _sm_expr2, _sm_span29, _sm_span30;
     Char ch;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     size = simse_lenOf((*text));
     i = 0;
     L1:;
@@ -25293,7 +25337,7 @@ void ns1_bareTypeParamReceiver(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* 
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     recv = ns1_pointee(self, &receiverType);
@@ -25303,7 +25347,7 @@ void ns1_bareTypeParamReceiver(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* 
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     name = *(ns2_xmlAttr(&recv, ns3_AstNodeAttributeKind::Name));
@@ -25313,7 +25357,7 @@ void ns1_bareTypeParamReceiver(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* 
     if (_sm_expr6) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     *_sm_out = name;
@@ -25335,11 +25379,11 @@ void ns1_protocolCall(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverE
     Int _sm_expr9, _sm_expr10;
     ns1_bareTypeParamReceiver(&param, self, receiverExpr);
     _sm_expr1 = simse_spanOfStr(&param);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     constraints = simse_dict_getPtr((*(simse_addressOf(self->activeConstraints))), param);
@@ -25347,7 +25391,7 @@ void ns1_protocolCall(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverE
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr4 = simse_spanOf(constraints);
@@ -25404,7 +25448,7 @@ void ns1_protocolCall(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* receiverE
     *_sm_out = out;
     return;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/CgResolve.kt
@@ -25486,7 +25530,7 @@ void ns1_machinePatternElement(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     inner = ns2_xmlChildPtr(typeNode, ns3_AstNodeKind::Inner);
@@ -25514,7 +25558,7 @@ void ns1_machinePatternElement(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L10:;
     _sm_expr16 = ns2_xmlAttr(inner, ns3_AstNodeAttributeKind::Name);
@@ -25534,7 +25578,7 @@ ns1_CgFn* ns1_findMachineCreator(ns1_Emitter* self, ns3_AstXmlNode* recvType) {
     ns1_CgFn* fn;
     name = *(ns2_xmlAttr(recvType, ns3_AstNodeAttributeKind::Name));
     _sm_expr1 = simse_spanOfStr(&name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -25603,7 +25647,7 @@ Bool ns1_machineCallArgsFromReceiver(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXml
     Span_iterValues_yieldable<Str> _sm_for2;
     ns1_machinePatternElement(&calleeElement, simse_addressOf(fn->receiver));
     _sm_expr1 = simse_spanOfStr(&calleeElement);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -25619,7 +25663,7 @@ Bool ns1_machineCallArgsFromReceiver(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXml
     creatorReturn = ns2_xmlChildPtr(simse_addressOf(creator->decl), ns3_AstNodeKind::ReturnType);
     ns1_machinePatternElement(&creatorElement, creatorReturn);
     _sm_expr1 = simse_spanOfStr(&creatorElement);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -25712,7 +25756,7 @@ Str ns1_receiverArg(ns1_Emitter* self, ns3_AstXmlNode* pattern, ns3_AstXmlNode* 
     ns1_selfPointer(&_sm_expr2, self);
     return _sm_expr2;
     L4:;
-    text = __sm_stringTable[1540];
+    text = __sm_stringTable[1541];
     ns1_inferType(&recvType, self, recv);
     _sm_expr1 = ns2_xmlIsEmpty(&recvType);
     _sm_expr13 = !_sm_expr1;
@@ -25756,7 +25800,7 @@ Str ns1_receiverArg(ns1_Emitter* self, ns3_AstXmlNode* pattern, ns3_AstXmlNode* 
     text = ns1_expr(self, recv, 12, _sm_base11);
     L15:;
     _sm_expr24 = simse_spanOfStr(&text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]);
     if (_sm_expr1) goto L16;
     goto L17;
     L16:;
@@ -25782,12 +25826,12 @@ Str ns1_receiverArg(ns1_Emitter* self, ns3_AstXmlNode* pattern, ns3_AstXmlNode* 
     ns18_semClassTypeName(&patternName, _sm_base18, pattern);
     ns18_semClassTypeName(&recvName, _sm_base18, &recvType);
     _sm_expr24 = simse_spanOfStr(&patternName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]));
     if (_sm_expr1) goto L23;
     goto L21;
     L23:;
     _sm_expr24 = simse_spanOfStr(&recvName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]));
     if (_sm_expr1) goto L22;
     goto L21;
     L22:;
@@ -26236,7 +26280,7 @@ void ns1_operatorIndexGetText(Str* _sm_out, ns1_Emitter* self, Int at, ns3_AstXm
     simse_list_append(argNodes, _sm_base8);
     ns1_cgMethodStrArgs(&fixed, self, fn, &argNodes, &rendered);
     ns1_qualify(&qualifyText, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
-    _sm_base17 = __sm_stringTable[1438];
+    _sm_base17 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &fixed, &_sm_base17);
     _sm_expr3.resize(4 + qualifyText.size() + recvText.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr3);
@@ -26286,7 +26330,7 @@ void ns1_operatorIndexSetText(Str* _sm_out, ns1_Emitter* self, Int at, ns3_AstXm
     simse_list_append(argNodes, _sm_base10);
     ns1_cgMethodStrArgs(&fixed, self, fn, &argNodes, &rendered);
     ns1_qualify(&qualifyText, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
-    _sm_base19 = __sm_stringTable[1438];
+    _sm_base19 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &fixed, &_sm_base19);
     _sm_expr5.resize(4 + qualifyText.size() + recvText.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr5);
@@ -26320,7 +26364,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     _sm_base3 = simse_addressOf(self->referencedNames);
     _sm_base4 = fn->name;
     simse_dict_insert((*_sm_base3), _sm_base4, true);
-    recvText = __sm_stringTable[1540];
+    recvText = __sm_stringTable[1541];
     _sm_base6 = simse_addressOf(fn->receiver);
     _sm_base5 = _sm_base6;
     _sm_expr1 = ns1_isCharSpanType(self, _sm_base5);
@@ -26344,7 +26388,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     _sm_base9 = _sm_base6;
     recvText = ns1_receiverArg(self, _sm_base9, lhsExpr);
     L4:;
-    rhsText = __sm_stringTable[1540];
+    rhsText = __sm_stringTable[1541];
     _sm_expr1 = ns1_operatorParamIsView(self, fn, rhsExpr);
     if (_sm_expr1) goto L5;
     goto L6;
@@ -26374,7 +26418,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     simse_list_append(argNodes, _sm_base14);
     ns1_cgMethodStrArgs(&fixed, self, fn, &argNodes, &rendered);
     ns1_qualify(&qualifyText, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
-    _sm_base23 = __sm_stringTable[1438];
+    _sm_base23 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &fixed, &_sm_base23);
     call.resize(4 + qualifyText.size() + recvText.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&call);
@@ -26390,10 +26434,10 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     __sm_catP = __sm_catP + cgJoinText.size();
     *__sm_catP = (char) (')');
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1457]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1458]);
     if (_sm_expr1) goto L11;
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1507]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1508]);
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
@@ -26401,7 +26445,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     return;
     L12:;
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1425]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1426]);
     if (_sm_expr1) goto L14;
     goto L15;
     L14:;
@@ -26416,7 +26460,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     return;
     L15:;
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1516]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1517]);
     if (_sm_expr1) goto L16;
     goto L17;
     L16:;
@@ -26431,7 +26475,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     return;
     L17:;
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1455]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1456]);
     if (_sm_expr1) goto L18;
     goto L19;
     L18:;
@@ -26446,7 +26490,7 @@ void ns1_operatorBinaryText(Str* _sm_out, ns1_Emitter* self, Int at, Str* op, ns
     return;
     L19:;
     _sm_expr7 = simse_spanOfStr(op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1518]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[1519]);
     if (_sm_expr1) goto L20;
     goto L21;
     L20:;
@@ -26713,11 +26757,11 @@ void ns1_memberAccess(Str* _sm_out, ns1_Emitter* self, ns3_AstXmlNode* base, Str
     L24:;
     field = __sm_stringTable[1195];
     L25:;
-    op = __sm_stringTable[1510];
+    op = __sm_stringTable[1511];
     if (arrow) goto L26;
     goto L27;
     L26:;
-    op = __sm_stringTable[1441];
+    op = __sm_stringTable[1442];
     L27:;
     ns2_xmlKind(&_sm_expr1, base);
     _sm_expr2 = ns3_AstNodeCategory::ExprName;
@@ -26921,7 +26965,7 @@ void ns1_cgIntListText(Str* _sm_out, List<Int>* values) {
     Bool first, _sm_expr2;
     Span<Int> _sm_expr1;
     Span_iterValues_yieldable<Int> _sm_for1;
-    text = __sm_stringTable[1537];
+    text = __sm_stringTable[1538];
     first = true;
     _sm_expr1 = simse_spanOf(values);
     _sm_for1 = iterValues(simse_addressOf(_sm_expr1));
@@ -27560,8 +27604,8 @@ void ns1_emitTask(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Bool pr
     return;
     L13:;
     ns1_line(self, 1, __sm_stringTable[506]);
-    ns1_line(self, 0, __sm_stringTable[1497]);
-    ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
     return;
     L11:;
     _sm_base24 = &className;
@@ -27604,7 +27648,7 @@ void ns1_emitTask(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Bool pr
     L16:;
     return;
     L17:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
     _sm_base44 = &className;
     _sm_base45 = &task;
     ns1_emitTaskFactory(self, fn, decl, _sm_base44, _sm_base45);
@@ -27669,7 +27713,7 @@ void ns1_lowerTask(ns11_TskTask* _sm_out, ns1_Emitter* self, ns1_CgFn* fn, ns3_A
     _sm_expr8 = List<ns11_TskField>();
     _sm_expr9 = List<ns3_AstXmlNode>();
     _sm_expr10 = Dictionary<Str, ns3_AstXmlNode>();
-    _sm_expr11 = ns11_TskTask{_sm_expr8, _sm_expr9, _sm_expr10, __sm_stringTable[1540]};
+    _sm_expr11 = ns11_TskTask{_sm_expr8, _sm_expr9, _sm_expr10, __sm_stringTable[1541]};
     *_sm_out = _sm_expr11;
     return;
     L6:;
@@ -27683,7 +27727,7 @@ void ns1_lowerTask(ns11_TskTask* _sm_out, ns1_Emitter* self, ns1_CgFn* fn, ns3_A
     _sm_expr14 = List<ns11_TskField>();
     _sm_expr15 = List<ns3_AstXmlNode>();
     _sm_expr16 = Dictionary<Str, ns3_AstXmlNode>();
-    _sm_expr11 = ns11_TskTask{_sm_expr14, _sm_expr15, _sm_expr16, __sm_stringTable[1540]};
+    _sm_expr11 = ns11_TskTask{_sm_expr14, _sm_expr15, _sm_expr16, __sm_stringTable[1541]};
     *_sm_out = _sm_expr11;
     return;
     L8:;
@@ -27846,7 +27890,7 @@ void ns1_emitTaskFactory(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, 
     return;
     L2:;
     ns1_asyncFactory(&asyncFactoryText, self, fn);
-    _sm_base3 = __sm_stringTable[1438];
+    _sm_base3 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &params, &_sm_base3);
     _sm_expr2.resize(11 + asyncFactoryText.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr2);
@@ -27897,7 +27941,7 @@ void ns1_emitTaskFactory(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, 
     goto L3;
     L4:;
     ns1_line(self, 1, __sm_stringTable[477]);
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgTask.kt
 void ns1_emitTaskAccessor(ns1_Emitter* self, ns1_CgFn* fn, Str* className, ns11_TskTask* task) {
@@ -27947,7 +27991,7 @@ void ns1_emitTaskAccessor(ns1_Emitter* self, ns1_CgFn* fn, Str* className, ns11_
     __sm_catP = __sm_catP + memberOfText2.size();
     *__sm_catP = (char) (';');
     ns1_line(self, 1, _sm_expr4);
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
 }
 // src/codegen/CgTask.kt
 void ns1_emitAsyncMain(ns1_Emitter* self, ns1_CgFn* fn, Str* className, ns11_TskTask* task) {
@@ -27957,7 +28001,7 @@ void ns1_emitAsyncMain(ns1_Emitter* self, ns1_CgFn* fn, Str* className, ns11_Tsk
     ns3_AstXmlNode ret;
     Bool _sm_expr1, _sm_expr4;
     ns1_asyncReturn(&ret, self, simse_addressOf(fn->name));
-    ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
     ns1_line(self, 0, __sm_stringTable[759]);
     _sm_expr1 = ns1_needsStaticInit(self);
     if (_sm_expr1) goto L1;
@@ -28003,7 +28047,7 @@ void ns1_emitAsyncMain(ns1_Emitter* self, ns1_CgFn* fn, Str* className, ns11_Tsk
     L4:;
     ns1_line(self, 1, __sm_stringTable[454]);
     ns1_line(self, 1, __sm_stringTable[596]);
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
     _sm_base12 = simse_addressOf(self->referencedNames);
     simse_dict_insert((*_sm_base12), __sm_stringTable[572], true);
 }
@@ -28352,7 +28396,7 @@ void ns1_cgReceiverArgs(Str* _sm_out, Str* receiver, List<Str>* args) {
     *_sm_out = *(receiver);
     return;
     L2:;
-    _sm_base2 = __sm_stringTable[1438];
+    _sm_base2 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, args, &_sm_base2);
     _sm_base4 = *(receiver);
     _sm_expr3.resize(2 + _sm_base4.size() + cgJoinText.size());
@@ -28372,7 +28416,7 @@ void ns1_cgJoinChar(Str* _sm_out, List<Str>* parts, Char separator) {
     Bool _sm_expr2, first;
     Span<Str> _sm_expr4;
     Span_iter_yieldable<Str> _sm_for1;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr1 = simse_lenOf((*parts));
     _sm_expr2 = _sm_expr1 == 0;
     if (_sm_expr2) goto L1;
@@ -28436,7 +28480,7 @@ void ns1_cgIndent(Str* _sm_out, Int level) {
     Str out;
     Int _sm_expr1, i;
     Bool _sm_expr2;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr1 = level * 4;
     simse_str_reserve(out, _sm_expr1);
     i = 0;
@@ -28463,17 +28507,17 @@ void ns1_cgGeneratorArg(Str* _sm_out, Str* args, Int index) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
-    _sm_base2 = __sm_stringTable[1508];
+    _sm_base2 = __sm_stringTable[1509];
     parts = split(args, &_sm_base2);
     _sm_expr1 = simse_lenOf(parts);
     _sm_expr2 = index >= _sm_expr1;
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     _sm_expr6 = parts[index];
@@ -28660,7 +28704,7 @@ void ns1_newEmitter(ns1_Emitter* _sm_out, List<ns1_CgInput>* inputs, List<Str>* 
     _sm_expr46 = Dictionary<Str, Str>();
     _sm_base1 = *(inputs);
     _sm_base2 = *(resourceStored);
-    _sm_expr47 = ns1_Emitter{_sm_base1, _sm_base2, _sm_expr1, false, __sm_stringTable[1540], __sm_stringTable[1540], false, _sm_expr2, _sm_expr3, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, _sm_expr12, _sm_expr13, _sm_expr14, _sm_expr15, _sm_expr16, _sm_expr17, _sm_expr18, _sm_expr19, _sm_expr20, _sm_expr21, _sm_expr22, _sm_expr23, ns1_NameKind::Value, _sm_expr24, _sm_expr25, _sm_expr26, _sm_expr27, __sm_stringTable[1540], _sm_expr28, __sm_stringTable[1540], _sm_expr29, _sm_expr30, _sm_expr31, _sm_expr32, _sm_expr33, _sm_expr34, _sm_expr35, _sm_expr36, __sm_stringTable[1540], false, _sm_expr37, _sm_expr38, _sm_expr39, _sm_expr40, false, _sm_expr41, _sm_expr42, _sm_expr43, _sm_expr44, _sm_expr45, _sm_expr46, 0, 0, __sm_stringTable[1540]};
+    _sm_expr47 = ns1_Emitter{_sm_base1, _sm_base2, _sm_expr1, false, __sm_stringTable[1541], __sm_stringTable[1541], false, _sm_expr2, _sm_expr3, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, _sm_expr12, _sm_expr13, _sm_expr14, _sm_expr15, _sm_expr16, _sm_expr17, _sm_expr18, _sm_expr19, _sm_expr20, _sm_expr21, _sm_expr22, _sm_expr23, ns1_NameKind::Value, _sm_expr24, _sm_expr25, _sm_expr26, _sm_expr27, __sm_stringTable[1541], _sm_expr28, __sm_stringTable[1541], _sm_expr29, _sm_expr30, _sm_expr31, _sm_expr32, _sm_expr33, _sm_expr34, _sm_expr35, _sm_expr36, __sm_stringTable[1541], false, _sm_expr37, _sm_expr38, _sm_expr39, _sm_expr40, false, _sm_expr41, _sm_expr42, _sm_expr43, _sm_expr44, _sm_expr45, _sm_expr46, 0, 0, __sm_stringTable[1541]};
     *_sm_out = _sm_expr47;
     return;
 }
@@ -28768,7 +28812,7 @@ void ns1_ilFunctionFor(ns11_IlFunction* _sm_out, ns1_Emitter* self, ns1_CgFn* fn
     _sm_base8 = *(decl);
     _sm_base9 = fn->receiver;
     _sm_base10 = fn->templateParams;
-    info = ns11_IlFunction{_sm_base8, _sm_base9, symbol, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, __sm_stringTable[1540], _sm_expr9, _sm_expr10, facts, _sm_base10, inferred, _sm_expr11};
+    info = ns11_IlFunction{_sm_base8, _sm_base9, symbol, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, __sm_stringTable[1541], _sm_expr9, _sm_expr10, facts, _sm_base10, inferred, _sm_expr11};
     ns2_xmlChildren(&params, decl, ns3_AstNodeKind::Param);
     _sm_expr12 = simse_spanOf(&params);
     _sm_for2 = iter(simse_addressOf(_sm_expr12));
@@ -29017,7 +29061,7 @@ Bool ns1_ilConcatCapable(ns3_AstXmlNode* node) {
     L3:;
     _sm_expr3 = ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Op);
     _sm_base2 = *(_sm_expr3);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1507]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1508]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -29199,7 +29243,7 @@ void ns1_ilConcatPreamble(ns1_Emitter* self, ns11_IlBody* il, Str* out, Int leve
     c = c + 1;
     goto L7;
     L8:;
-    _sm_base5 = __sm_stringTable[1438];
+    _sm_base5 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &names, &_sm_base5);
     _sm_expr8.resize(5 + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr8);
@@ -29345,7 +29389,7 @@ Bool ns1_ilConcatStatements(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* fra
     __sm_catP = __sm_catP + inner.size();
     *__sm_catP = (char) ('\'');
     _sm_expr27 = simse_spanOfStr(&inner);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1503]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1504]);
     if (_sm_expr1) goto L23;
     goto L24;
     L23:;
@@ -29419,7 +29463,7 @@ Bool ns1_ilConcatStatements(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* fra
     ns11_ilConcatValueText(&kind, il, part);
     ns1_ilConcatPartText(&value, self, il, frame, part);
     _sm_expr27 = simse_spanOfStr(&value);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]);
     if (_sm_expr1) goto L30;
     goto L31;
     L30:;
@@ -29612,7 +29656,7 @@ Bool ns1_ilConcatStatements(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* fra
     self->ilWhy = __sm_stringTable[356];
     return false;
     L45:;
-    rest = __sm_stringTable[1540];
+    rest = __sm_stringTable[1541];
     _sm_expr1 = fixed > 0;
     if (_sm_expr1) goto L46;
     _sm_expr2 = simse_lenOf(sums);
@@ -29629,7 +29673,7 @@ Bool ns1_ilConcatStatements(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* fra
     _sm_expr1 = tryAdvance(&_sm_for6, &sum);
     if (!(_sm_expr1)) goto L50;
     _sm_expr27 = simse_spanOfStr(&rest);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]);
     if (_sm_expr1) goto L51;
     goto L52;
     L51:;
@@ -29652,7 +29696,7 @@ Bool ns1_ilConcatStatements(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* fra
     L54:;
     ns1_ilDeclTypeText(&declared, self, il, dst);
     _sm_expr27 = simse_spanOfStr(&declared);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]);
     if (_sm_expr1) goto L56;
     goto L57;
     L56:;
@@ -29785,7 +29829,7 @@ void ns1_ilConcatPartText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns2_xmlEmptyNode(&_sm_expr2);
@@ -30027,7 +30071,7 @@ void ns1_ilValueText(Opt<Str>* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L21:;
     _sm_base24 = &slotType;
     typeText2 = ns1_type(self, _sm_base24);
-    _sm_base27 = __sm_stringTable[1438];
+    _sm_base27 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &values, &_sm_base27);
     _sm_expr28.resize(2 + typeText2.size() + cgJoinText2.size());
     __sm_catP = simse_str_data(&_sm_expr28);
@@ -30090,7 +30134,7 @@ void ns1_ilValueText(Opt<Str>* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     _sm_j_2 = _sm_j_2 + 1;
     goto L31;
     L32:;
-    _sm_base45 = __sm_stringTable[1438];
+    _sm_base45 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText3, &captured, &_sm_base45);
     _sm_expr41.resize(2 + closureType.size() + cgJoinText3.size());
     __sm_catP = simse_str_data(&_sm_expr41);
@@ -30192,7 +30236,7 @@ void ns1_ilBoxedCtorText(Opt<Str>* _sm_out, ns1_Emitter* self, ns11_IlBody* il, 
     goto L9;
     L10:;
     typeText3 = ns1_type(self, inner);
-    _sm_base16 = __sm_stringTable[1438];
+    _sm_base16 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText4, &args, &_sm_base16);
     Opt<Str> _sm_ctor17;
     _sm_expr14.resize(11 + typeText3.size() + cgJoinText4.size());
@@ -30223,17 +30267,17 @@ void ns1_ilSretKey(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame
     List<Int>* _sm_base1;
     Str* _sm_base8, * _sm_base14, * _sm_base34;
     Dictionary<Str, Bool>* _sm_base22, * _sm_base25, * _sm_base32, * _sm_base39, * _sm_base45;
-    Str _sm_base26, _sm_expr7, typeKey, _sm_expr24, byNameKey, ownKey, _sm_expr29, fnKey, calleeText;
+    Str _sm_base26, _sm_expr7, typeKey, _sm_expr25, byNameKey, ownKey, _sm_expr30, fnKey, calleeText;
     ns3_AstXmlNode* _sm_base46, * callee, * recv;
-    Int _sm_expr1, methodAt, methodIndex, argCount, fnIndex;
+    Int _sm_expr1, methodAt, methodIndex, fnIndex, argCount;
     Bool hasDst, _sm_expr16;
     ns11_IlMethod method;
-    ns3_AstXmlNode call, _sm_expr20, _sm_expr21, _sm_expr31;
+    ns3_AstXmlNode call, _sm_expr21, _sm_expr22, _sm_expr32;
     ns11_IlMethodKind _sm_expr9, _sm_expr10;
     ns3_AstNodeCategory _sm_expr12, _sm_expr13;
-    List<ns3_AstXmlNode> _sm_expr17;
+    List<ns3_AstXmlNode> _sm_expr18;
     ns1_CgFn* fn;
-    Span<Char> _sm_expr26;
+    Span<Char> _sm_expr27;
     _sm_expr1 = ns1_ilDst(self, op);
     hasDst = _sm_expr1 >= 0;
     methodAt = 0;
@@ -30248,7 +30292,7 @@ void ns1_ilSretKey(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame
     if (hasDst) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     methodIndex = ns1_ilOpOperand(self, _sm_base1, methodAt);
@@ -30259,17 +30303,17 @@ void ns1_ilSretKey(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame
     if (hasDst) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     method = *(simse_addressOf((*(simse_addressOf(il->methods)))[methodIndex]));
     _sm_base8 = simse_addressOf(method.name);
     ns1_ilClosureNameOf(&_sm_expr7, self, _sm_base8);
-    hasDst = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1540]));
+    hasDst = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1541]));
     if (hasDst) goto L8;
     goto L9;
     L8:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L9:;
     ns1_ilCallNode(&call, self, il, frame, op);
@@ -30284,104 +30328,110 @@ void ns1_ilSretKey(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame
     _sm_expr13 = ns3_AstNodeCategory::ExprMember;
     hasDst = _sm_expr12 == _sm_expr13;
     if (hasDst) goto L12;
-    goto L24;
+    goto L26;
     L12:;
     recv = ns2_xmlChildPtr(callee, ns3_AstNodeKind::Receiver);
     hasDst = ns2_xmlIsEmpty(recv);
     _sm_expr16 = !hasDst;
     if (_sm_expr16) goto L14;
-    goto L24;
+    goto L26;
     L14:;
-    ns2_xmlChildren(&_sm_expr17, &call, ns3_AstNodeKind::Arg);
-    argCount = simse_lenOf(_sm_expr17);
-    _sm_base14 = _sm_base8;
-    fnIndex = ns1_findExtensionFn(self, _sm_base14, recv, argCount);
-    hasDst = fnIndex >= 0;
+    fnIndex = method.declAt;
+    hasDst = fnIndex < 0;
     if (hasDst) goto L16;
     goto L17;
     L16:;
+    ns2_xmlChildren(&_sm_expr18, &call, ns3_AstNodeKind::Arg);
+    argCount = simse_lenOf(_sm_expr18);
+    _sm_base14 = _sm_base8;
+    fnIndex = ns1_findExtensionFn(self, _sm_base14, recv, argCount);
+    L17:;
+    hasDst = fnIndex >= 0;
+    if (hasDst) goto L18;
+    goto L19;
+    L18:;
     fn = simse_addressOf((*(simse_addressOf(self->functions)))[fnIndex]);
     ns1_qualify(&typeKey, self, simse_addressOf(fn->packageName), simse_addressOf(fn->name));
     _sm_base22 = simse_addressOf(self->sretFns);
     hasDst = simse_dict_has((*_sm_base22), typeKey);
-    if (hasDst) goto L18;
-    goto L19;
-    L18:;
+    if (hasDst) goto L20;
+    goto L21;
+    L20:;
     *_sm_out = typeKey;
     return;
-    L19:;
-    *_sm_out = __sm_stringTable[1540];
+    L21:;
+    *_sm_out = __sm_stringTable[1541];
     return;
-    L17:;
-    ns1_inferType(&_sm_expr20, self, recv);
-    _sm_expr21 = ns1_pointee(self, &_sm_expr20);
-    hasDst = ns2_xmlIsEmpty(&_sm_expr21);
-    if (hasDst) goto L22;
-    goto L24;
-    L22:;
+    L19:;
+    ns1_inferType(&_sm_expr21, self, recv);
+    _sm_expr22 = ns1_pointee(self, &_sm_expr21);
+    hasDst = ns2_xmlIsEmpty(&_sm_expr22);
+    if (hasDst) goto L24;
+    goto L26;
+    L24:;
     _sm_base25 = simse_addressOf(self->receiverFnNames);
     _sm_base26 = method.name;
     hasDst = simse_dict_has((*_sm_base25), _sm_base26);
-    if (hasDst) goto L20;
-    goto L24;
-    L20:;
-    ns1_functionPackage(&_sm_expr24, self, _sm_base8);
-    ns1_qualify(&byNameKey, self, &_sm_expr24, _sm_base8);
+    if (hasDst) goto L22;
+    goto L26;
+    L22:;
+    ns1_functionPackage(&_sm_expr25, self, _sm_base8);
+    ns1_qualify(&byNameKey, self, &_sm_expr25, _sm_base8);
     _sm_base32 = simse_addressOf(self->sretFns);
     hasDst = simse_dict_has((*_sm_base32), byNameKey);
-    if (hasDst) goto L23;
-    goto L24;
-    L23:;
-    *_sm_out = byNameKey;
-    return;
-    L24:;
-    *_sm_out = __sm_stringTable[1540];
-    return;
-    L11:;
-    _sm_base34 = simse_addressOf(method.packageName);
-    _sm_expr26 = simse_spanOfStr(_sm_base34);
-    hasDst = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
     if (hasDst) goto L25;
     goto L26;
     L25:;
-    ns1_qualify(&ownKey, self, _sm_base34, _sm_base8);
-    _sm_base39 = simse_addressOf(self->sretFns);
-    hasDst = simse_dict_has((*_sm_base39), ownKey);
+    *_sm_out = byNameKey;
+    return;
+    L26:;
+    *_sm_out = __sm_stringTable[1541];
+    return;
+    L11:;
+    _sm_base34 = simse_addressOf(method.packageName);
+    _sm_expr27 = simse_spanOfStr(_sm_base34);
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
     if (hasDst) goto L27;
     goto L28;
     L27:;
-    *_sm_out = ownKey;
-    return;
-    L28:;
-    *_sm_out = __sm_stringTable[1540];
-    return;
-    L26:;
-    ns1_functionPackage(&_sm_expr29, self, _sm_base8);
-    ns1_qualify(&fnKey, self, &_sm_expr29, _sm_base8);
-    _sm_base45 = simse_addressOf(self->sretFns);
-    hasDst = simse_dict_has((*_sm_base45), fnKey);
+    ns1_qualify(&ownKey, self, _sm_base34, _sm_base8);
+    _sm_base39 = simse_addressOf(self->sretFns);
+    hasDst = simse_dict_has((*_sm_base39), ownKey);
     if (hasDst) goto L29;
     goto L30;
     L29:;
-    *_sm_out = fnKey;
+    *_sm_out = ownKey;
     return;
     L30:;
-    ns2_xmlEmptyNode(&_sm_expr31);
-    _sm_base46 = &_sm_expr31;
-    calleeText = ns1_expr(self, callee, 0, _sm_base46);
-    _sm_expr26 = simse_spanOfStr(&calleeText);
-    hasDst = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
-    if (hasDst) goto L33;
-    goto L32;
-    L33:;
-    hasDst = simse_dict_has((*_sm_base45), calleeText);
+    *_sm_out = __sm_stringTable[1541];
+    return;
+    L28:;
+    ns1_functionPackage(&_sm_expr30, self, _sm_base8);
+    ns1_qualify(&fnKey, self, &_sm_expr30, _sm_base8);
+    _sm_base45 = simse_addressOf(self->sretFns);
+    hasDst = simse_dict_has((*_sm_base45), fnKey);
     if (hasDst) goto L31;
     goto L32;
     L31:;
-    *_sm_out = calleeText;
+    *_sm_out = fnKey;
     return;
     L32:;
-    *_sm_out = __sm_stringTable[1540];
+    ns2_xmlEmptyNode(&_sm_expr32);
+    _sm_base46 = &_sm_expr32;
+    calleeText = ns1_expr(self, callee, 0, _sm_base46);
+    _sm_expr27 = simse_spanOfStr(&calleeText);
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
+    if (hasDst) goto L35;
+    goto L34;
+    L35:;
+    hasDst = simse_dict_has((*_sm_base45), calleeText);
+    if (hasDst) goto L33;
+    goto L34;
+    L33:;
+    *_sm_out = calleeText;
+    return;
+    L34:;
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/IlEmit.kt
@@ -30408,7 +30458,7 @@ void ns1_ilSretRet(Str* _sm_out, ns1_Emitter* self, Str* key) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr2 = *text;
@@ -30425,7 +30475,7 @@ Bool ns1_ilTwinAliased(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, I
     ns3_AstNodeCategory _sm_expr7, _sm_expr8;
     ns11_IlOpKind _sm_expr14, _sm_expr15;
     _sm_expr1 = simse_spanOfStr(simse_addressOf(self->curTwinOut));
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     _sm_expr2 = slot < 0;
     if (_sm_expr2) goto L1;
@@ -30633,7 +30683,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     simse_list_removeAt(scopes, _sm_expr27);
     lvl = lvl - 1;
     _sm_base13 = &text;
-    ns1_ilLine(self, _sm_base13, lvl, __sm_stringTable[1539]);
+    ns1_ilLine(self, _sm_base13, lvl, __sm_stringTable[1540]);
     goto L19;
     L20:;
     _sm_expr2 = i == consumedByDeclare;
@@ -30699,7 +30749,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L39;
     L38:;
     _sm_base24 = &text;
-    ns1_ilLine(self, _sm_base24, lvl, __sm_stringTable[1537]);
+    ns1_ilLine(self, _sm_base24, lvl, __sm_stringTable[1538]);
     lvl = lvl + 1;
     _sm_expr41 = ns1_IlScope{i, end};
     simse_list_append(scopes, _sm_expr41);
@@ -30720,7 +30770,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L43;
     goto L44;
     L43:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[448]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[448]};
     *_sm_out = _sm_expr49;
     return;
     L44:;
@@ -30812,7 +30862,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L65;
     L64:;
     ns1_ilUnsupportedFailure(&_sm_expr70, self, il, u);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr70};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr70};
     *_sm_out = _sm_expr49;
     return;
     L65:;
@@ -30831,7 +30881,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, "' has neither a type nor an initializer - line ", 47);
     __sm_catP = __sm_catP + 47;
     std::memcpy(__sm_catP, _sm_at_2.data(), _sm_at_2.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr72};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr72};
     *_sm_out = _sm_expr49;
     return;
     L61:;
@@ -30863,7 +30913,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L69;
     L68:;
     ns1_ilUnsupportedFailure(&_sm_expr83, self, il, _sm_def_2);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr83};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr83};
     *_sm_out = _sm_expr49;
     return;
     L69:;
@@ -30871,7 +30921,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L72;
     goto L73;
     L72:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[241]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[241]};
     *_sm_out = _sm_expr49;
     return;
     L73:;
@@ -30881,7 +30931,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, "cannot express ", 15);
     __sm_catP = __sm_catP + 15;
     std::memcpy(__sm_catP, _sm_expr87.data(), _sm_expr87.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr88};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr88};
     *_sm_out = _sm_expr49;
     return;
     L67:;
@@ -30918,7 +30968,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L76;
     goto L77;
     L76:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[491]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[491]};
     *_sm_out = _sm_expr49;
     return;
     L77:;
@@ -30961,7 +31011,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L85;
     goto L86;
     L85:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[490]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[490]};
     *_sm_out = _sm_expr49;
     return;
     L86:;
@@ -30989,7 +31039,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L90;
     goto L91;
     L90:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[419]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[419]};
     *_sm_out = _sm_expr49;
     return;
     L91:;
@@ -31058,7 +31108,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     compoundPA = (*_sm_base85)[opIndexPA];
     spelledPA = false;
     _sm_expr127 = simse_spanOfStr(&compoundPA);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr127), __sm_stringTable[1437]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr127), __sm_stringTable[1438]);
     if (_sm_expr2) goto L101;
     goto L106;
     L101:;
@@ -31167,7 +31217,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L112:;
     why = self->ilWhy;
     _sm_expr127 = simse_spanOfStr(&why);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr127), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr127), __sm_stringTable[1541]);
     if (_sm_expr2) goto L114;
     goto L115;
     L114:;
@@ -31178,7 +31228,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, "cannot express ", 15);
     __sm_catP = __sm_catP + 15;
     std::memcpy(__sm_catP, why.data(), why.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr156};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr156};
     *_sm_out = _sm_expr49;
     return;
     L113:;
@@ -31207,14 +31257,14 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L119:;
     ns1_ilSretKey(&keyS, self, il, frame, _sm_op_2);
     _sm_expr127 = simse_spanOfStr(&keyS);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1541]));
     if (_sm_expr2) goto L122;
     goto L125;
     L122:;
     ns1_ilSretCallText(&callTextS, self, il, frame, _sm_op_2);
-    _sm_base127 = __sm_stringTable[1504];
+    _sm_base127 = __sm_stringTable[1505];
     openS = find(simse_addressOf(callTextS), &_sm_base127);
-    _sm_base129 = __sm_stringTable[1505];
+    _sm_base129 = __sm_stringTable[1506];
     closeS = lastIndexOf(simse_addressOf(callTextS), &_sm_base129);
     _sm_expr2 = openS >= 0;
     if (_sm_expr2) goto L126;
@@ -31245,7 +31295,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L127:;
     simse_list_append(callPartsS, argsTextS);
     L128:;
-    _sm_base136 = __sm_stringTable[1438];
+    _sm_base136 = __sm_stringTable[1439];
     ns2_joinStrs(&argsJoinedS, &callPartsS, &_sm_base136);
     _sm_expr173.resize(3 + headS.size() + argsJoinedS.size());
     __sm_catP = simse_str_data(&_sm_expr173);
@@ -31267,7 +31317,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L129:;
     ns11_ilVarType(&_sm_slotType_2, il, dst);
     _sm_expr127 = simse_spanOfStr(simse_addressOf(self->curTwinOut));
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1541]));
     if (_sm_expr2) goto L134;
     goto L132;
     L134:;
@@ -31286,7 +31336,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L135;
     goto L136;
     L135:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[345]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[345]};
     *_sm_out = _sm_expr49;
     return;
     L136:;
@@ -31302,7 +31352,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L139;
     goto L140;
     L139:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[331]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[331]};
     *_sm_out = _sm_expr49;
     return;
     L140:;
@@ -31316,7 +31366,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L138:;
     _sm_base150 = payload;
     payloadText = ns1_type(self, _sm_base150);
-    _sm_base153 = __sm_stringTable[1438];
+    _sm_base153 = __sm_stringTable[1439];
     ns1_cgJoin(&argsText, &twinArgs, &_sm_base153);
     outName = simse_addressOf(self->curTwinOut);
     _sm_base156 = *(outName);
@@ -31368,7 +31418,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, ilOpKindTextText.data(), ilOpKindTextText.size());
     __sm_catP = __sm_catP + ilOpKindTextText.size();
     std::memcpy(__sm_catP, "' cannot be expressed yet", 25);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr197};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr197};
     *_sm_out = _sm_expr49;
     return;
     L144:;
@@ -31378,7 +31428,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, "cannot express ", 15);
     __sm_catP = __sm_catP + 15;
     std::memcpy(__sm_catP, _sm_expr87.data(), _sm_expr87.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr200};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr200};
     *_sm_out = _sm_expr49;
     return;
     L142:;
@@ -31417,7 +31467,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, _sm_base178.data(), _sm_base178.size());
     __sm_catP = __sm_catP + _sm_base178.size();
     std::memcpy(__sm_catP, "' has no type to assign", 23);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr204};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr204};
     *_sm_out = _sm_expr49;
     return;
     L148:;
@@ -31454,7 +31504,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L151;
     goto L152;
     L151:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[429]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[429]};
     *_sm_out = _sm_expr49;
     return;
     L152:;
@@ -31512,7 +31562,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L159;
     goto L160;
     L159:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[383]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[383]};
     *_sm_out = _sm_expr49;
     return;
     L160:;
@@ -31591,7 +31641,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L174;
     goto L175;
     L174:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[209]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[209]};
     *_sm_out = _sm_expr49;
     return;
     L175:;
@@ -31618,7 +31668,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L178;
     goto L179;
     L178:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[72]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[72]};
     *_sm_out = _sm_expr49;
     return;
     L179:;
@@ -31647,7 +31697,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L185;
     goto L186;
     L185:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[450]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[450]};
     *_sm_out = _sm_expr49;
     return;
     L186:;
@@ -31692,7 +31742,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L190;
     goto L191;
     L190:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[344]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[344]};
     *_sm_out = _sm_expr49;
     return;
     L191:;
@@ -31752,7 +31802,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L201;
     goto L202;
     L201:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[802]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[802]};
     *_sm_out = _sm_expr49;
     return;
     L202:;
@@ -31762,7 +31812,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, "cannot express ", 15);
     __sm_catP = __sm_catP + 15;
     std::memcpy(__sm_catP, _sm_expr87.data(), _sm_expr87.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr296};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr296};
     *_sm_out = _sm_expr49;
     return;
     L200:;
@@ -31773,14 +31823,14 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L203:;
     ns1_ilSretKey(&keyV, self, il, frame, _sm_op_2);
     _sm_expr127 = simse_spanOfStr(&keyV);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1541]));
     if (_sm_expr2) goto L205;
     goto L208;
     L205:;
     ns1_ilSretCallText(&callTextV, self, il, frame, _sm_op_2);
-    _sm_base304 = __sm_stringTable[1504];
+    _sm_base304 = __sm_stringTable[1505];
     openV = find(simse_addressOf(callTextV), &_sm_base304);
-    _sm_base306 = __sm_stringTable[1505];
+    _sm_base306 = __sm_stringTable[1506];
     closeV = lastIndexOf(simse_addressOf(callTextV), &_sm_base306);
     _sm_expr2 = openV >= 0;
     if (_sm_expr2) goto L209;
@@ -31816,10 +31866,10 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L210:;
     simse_list_append(callPartsV, argsTextV);
     L211:;
-    _sm_base310 = __sm_stringTable[1438];
+    _sm_base310 = __sm_stringTable[1439];
     ns2_joinStrs(&argsJoinedV, &callPartsV, &_sm_base310);
     _sm_base311 = &text;
-    ns1_ilLine(self, _sm_base311, lvl, __sm_stringTable[1537]);
+    ns1_ilLine(self, _sm_base311, lvl, __sm_stringTable[1538]);
     _sm_expr311 = lvl + 1;
     _sm_expr312.resize(2 + retTextV.size() + scratchV.size());
     __sm_catP = simse_str_data(&_sm_expr312);
@@ -31844,7 +31894,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     _sm_base317 = &text;
     ns1_ilLine(self, _sm_base317, _sm_expr311, _sm_expr314);
     _sm_base318 = &text;
-    ns1_ilLine(self, _sm_base318, lvl, __sm_stringTable[1539]);
+    ns1_ilLine(self, _sm_base318, lvl, __sm_stringTable[1540]);
     i = i + 1;
     goto L17;
     L208:;
@@ -31897,7 +31947,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L219;
     goto L220;
     L219:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[449]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[449]};
     *_sm_out = _sm_expr49;
     return;
     L220:;
@@ -31906,7 +31956,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     exprText7 = ns1_expr(self, _sm_base329, 0, _sm_base330);
     _sm_base333 = simse_addressOf(self->curSretOut);
     _sm_expr127 = simse_spanOfStr(_sm_base333);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr127), __sm_stringTable[1541]));
     if (_sm_expr2) goto L221;
     goto L222;
     L221:;
@@ -31947,7 +31997,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr2) goto L224;
     goto L225;
     L224:;
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[707]};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[707]};
     *_sm_out = _sm_expr49;
     return;
     L225:;
@@ -31957,7 +32007,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L227;
     L226:;
     ns1_ilUnsupportedFailure(&_sm_expr338, self, il, i);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr338};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr338};
     *_sm_out = _sm_expr49;
     return;
     L227:;
@@ -31969,7 +32019,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, ilOpKindTextText2.data(), ilOpKindTextText2.size());
     __sm_catP = __sm_catP + ilOpKindTextText2.size();
     *__sm_catP = (char) ('\'');
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr340};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr340};
     *_sm_out = _sm_expr49;
     return;
     L18:;
@@ -31981,10 +32031,10 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     simse_list_removeAt(scopes, _sm_expr345);
     lvl = lvl - 1;
     _sm_base345 = &text;
-    ns1_ilLine(self, _sm_base345, lvl, __sm_stringTable[1539]);
+    ns1_ilLine(self, _sm_base345, lvl, __sm_stringTable[1540]);
     goto L18;
     L229:;
-    _sm_expr49 = ns1_IlText{true, text, __sm_stringTable[1540]};
+    _sm_expr49 = ns1_IlText{true, text, __sm_stringTable[1541]};
     *_sm_out = _sm_expr49;
     return;
 }
@@ -32245,7 +32295,7 @@ void ns1_ilUnsupportedHint(Str* _sm_out, Str* what) {
     *_sm_out = _sm_expr2;
     return;
     L11:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/codegen/IlEmit.kt
@@ -32278,7 +32328,7 @@ void ns1_ilEmitOpsChecked(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* i
     goto L2;
     L1:;
     _sm_base3 = self->error;
-    final = ns1_IlText{false, __sm_stringTable[1540], _sm_base3};
+    final = ns1_IlText{false, __sm_stringTable[1541], _sm_base3};
     L2:;
     self->failed = savedFailed;
     self->error = savedError;
@@ -32322,7 +32372,7 @@ void ns1_ilClosureTypeText(Str* _sm_out, ns1_Emitter* self, ns11_IlClosure* clos
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_base5 = __sm_stringTable[1438];
+    _sm_base5 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, _sm_base1, &_sm_base5);
     __sm_catAt = text.size();
     text.resize(__sm_catAt + 2 + cgJoinText.size());
@@ -32368,7 +32418,7 @@ void ns1_ilLineOf(Str* _sm_out, ns11_IlBody* il, Int opIndex) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L2:;
     _sm_expr4 = toString((simse_addressOf((*(simse_addressOf(il->lines)))[opIndex])));
@@ -32390,11 +32440,11 @@ void ns1_emitIlBodyText(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* uni
     il = simse_addressOf(unit->body);
     ns11_ilVerifyStructure(&verified, il);
     _sm_expr1 = simse_spanOfStr(&verified);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], verified};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], verified};
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -32446,20 +32496,20 @@ void ns1_emitClosureBodyText(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_expr6 = ns1_IlText{false, __sm_stringTable[1540], __sm_stringTable[447]};
+    _sm_expr6 = ns1_IlText{false, __sm_stringTable[1541], __sm_stringTable[447]};
     *_sm_out = _sm_expr6;
     return;
     L2:;
-    self->curSretOut = __sm_stringTable[1540];
+    self->curSretOut = __sm_stringTable[1541];
     _sm_expr7 = closure->bodyIndex;
     body = simse_addressOf((*(simse_addressOf(unit->lambdas)))[_sm_expr7]);
     ns11_ilVerifyStructure(&verified, body);
     _sm_expr8 = simse_spanOfStr(&verified);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    _sm_expr6 = ns1_IlText{false, __sm_stringTable[1540], verified};
+    _sm_expr6 = ns1_IlText{false, __sm_stringTable[1541], verified};
     *_sm_out = _sm_expr6;
     return;
     L5:;
@@ -32676,7 +32726,7 @@ void ns1_ilClosureFuncType(Opt<Str>* _sm_out, ns1_Emitter* self, ns11_IlClosure*
     i = i + 1;
     goto L5;
     L6:;
-    _sm_base15 = __sm_stringTable[1438];
+    _sm_base15 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &params, &_sm_base15);
     Opt<Str> _sm_ctor4;
     _sm_expr11.resize(8 + retText.size() + cgJoinText.size());
@@ -32737,7 +32787,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     goto L2;
     L1:;
     _sm_base1 = self->ilWhy;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base1};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base1};
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -32748,7 +32798,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     goto L4;
     L3:;
     _sm_base2 = self->error;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base2};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base2};
     *_sm_out = _sm_expr3;
     return;
     L4:;
@@ -32759,7 +32809,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     goto L6;
     L5:;
     _sm_base3 = self->ilWhy;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base3};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base3};
     *_sm_out = _sm_expr3;
     return;
     L6:;
@@ -32776,7 +32826,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_base10 = __sm_stringTable[1438];
+    _sm_base10 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, _sm_base6, &_sm_base10);
     __sm_catAt = invokeRef.size();
     invokeRef.resize(__sm_catAt + 2 + cgJoinText.size());
@@ -32788,12 +32838,12 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     *__sm_catP = (char) ('>');
     L8:;
     ns1_templateClause(&tmpl, self, _sm_base6);
-    _sm_base17 = __sm_stringTable[1438];
+    _sm_base17 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &params, &_sm_base17);
     Str text;
     initByValue(simse_addressOf(text));
     _sm_expr11 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
@@ -32818,7 +32868,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     *__sm_catP = (char) ('\n');
     simse_str_appendStr(text, _sm_expr15);
     _sm_expr11 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
@@ -32849,7 +32899,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     *__sm_catP = (char) ('\n');
     simse_str_appendStr(text, _sm_expr20);
     _sm_expr11 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
@@ -32901,7 +32951,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     std::memcpy(__sm_catP, _sm_base34.data(), _sm_base34.size());
     __sm_catP = __sm_catP + _sm_base34.size();
     std::memcpy(__sm_catP, "' has no type", 13);
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_expr31};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_expr31};
     *_sm_out = _sm_expr3;
     return;
     L20:;
@@ -32960,7 +33010,7 @@ void ns1_emitClosureStruct(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlClosur
     simse_str_appendStr(text, _sm_expr38);
     simse_str_appendStr(text, __sm_stringTable[1006]);
     simse_str_appendStr(text, __sm_stringTable[1173]);
-    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1540]};
+    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -32982,7 +33032,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     goto L2;
     L1:;
     _sm_base1 = self->ilWhy;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base1};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base1};
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -32992,7 +33042,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     goto L4;
     L3:;
     _sm_base2 = self->error;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base2};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base2};
     *_sm_out = _sm_expr3;
     return;
     L4:;
@@ -33000,7 +33050,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     Str text;
     initByValue(simse_addressOf(text));
     _sm_expr6 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -33011,7 +33061,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     *__sm_catP = (char) ('\n');
     simse_str_appendStr(text, _sm_expr8);
     L6:;
-    _sm_base8 = __sm_stringTable[1438];
+    _sm_base8 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &params, &_sm_base8);
     _sm_expr9.resize(12 + retText.size() + symbolText.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr9);
@@ -33040,7 +33090,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     _sm_expr12 = ns1_profIndexOf(self, &_sm_expr11);
     ns16_profPreamble(&preamble, _sm_expr12);
     _sm_expr6 = simse_spanOfStr(&preamble);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]));
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
@@ -33066,7 +33116,7 @@ void ns1_emitClosureInvoke(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit* 
     _sm_base13 = bodyText.text;
     simse_str_appendStr(text, _sm_base13);
     simse_str_appendStr(text, __sm_stringTable[1257]);
-    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1540]};
+    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -33088,7 +33138,7 @@ void ns1_emitClosureClasses(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit*
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = ns1_IlText{true, __sm_stringTable[1540], __sm_stringTable[1540]};
+    _sm_expr3 = ns1_IlText{true, __sm_stringTable[1541], __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -33114,7 +33164,7 @@ void ns1_emitClosureClasses(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit*
     ns1_closureFail(self, closure, _sm_base6);
     self->closureTypes = savedClosures;
     _sm_base9 = closure->error;
-    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1540], _sm_base9};
+    _sm_expr3 = ns1_IlText{false, __sm_stringTable[1541], _sm_base9};
     *_sm_out = _sm_expr3;
     return;
     L6:;
@@ -33182,7 +33232,7 @@ void ns1_emitClosureClasses(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlUnit*
     _sm_base25 = self->sections;
     _sm_base27 = __sm_stringTable[979];
     ns3_appendTo(_sm_base25, &_sm_base27, &text);
-    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1540]};
+    _sm_expr3 = ns1_IlText{true, text, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -33318,13 +33368,13 @@ void ns1_emitYieldable(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, St
     goto L10;
     L9:;
     _sm_expr16 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
     ns1_line(self, 0, tmpl);
     L12:;
-    _sm_base42 = __sm_stringTable[1438];
+    _sm_base42 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &factoryParams, &_sm_base42);
     _sm_expr18.resize(3 + factory.size() + cgJoinText.size());
     __sm_catP = simse_str_data(&_sm_expr18);
@@ -33342,13 +33392,13 @@ void ns1_emitYieldable(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, St
     L10:;
     ns1_sourceComment(self, decl);
     _sm_expr16 = simse_spanOfStr(&tmpl);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     ns1_line(self, 0, tmpl);
     L14:;
-    _sm_base49 = __sm_stringTable[1438];
+    _sm_base49 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText2, &factoryParams, &_sm_base49);
     _sm_expr21.resize(4 + factory.size() + cgJoinText2.size());
     __sm_catP = simse_str_data(&_sm_expr21);
@@ -33408,7 +33458,7 @@ void ns1_emitYieldable(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, St
     L18:;
     ns1_line(self, 1, __sm_stringTable[522]);
     ns1_line(self, 1, __sm_stringTable[627]);
-    ns1_line(self, 0, __sm_stringTable[1539]);
+    ns1_line(self, 0, __sm_stringTable[1540]);
     _sm_base62 = *classType;
     ns1_emitDeducedCallableOverload(self, fn, decl, _sm_base62, qualifyText, false);
 }
@@ -33678,7 +33728,7 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     L14:;
     ns1_templateClause(&tmpl, self, &tmplParams);
     _sm_expr19 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]));
     if (_sm_expr2) goto L19;
     goto L20;
     L19:;
@@ -33743,8 +33793,8 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     L27:;
     return;
     L22:;
-    ns1_line(self, 0, __sm_stringTable[1497]);
-    ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1498]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
     self->closureTypes = savedClosureTable;
     classTypeText = *(className);
     _sm_expr29 = simse_lenOf(tmplParams);
@@ -33752,7 +33802,7 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     if (_sm_expr2) goto L29;
     goto L30;
     L29:;
-    _sm_base56 = __sm_stringTable[1438];
+    _sm_base56 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText, &tmplParams, &_sm_base56);
     _sm_base58 = *(className);
     classTypeText.resize(2 + _sm_base58.size() + cgJoinText.size());
@@ -33810,10 +33860,10 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     result = __sm_stringTable[1282];
     L38:;
     methodNameText = _sm_method_3->name;
-    _sm_base76 = __sm_stringTable[1438];
+    _sm_base76 = __sm_stringTable[1439];
     ns1_cgJoin(&cgJoinText3, &params, &_sm_base76);
     _sm_expr19 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]));
     if (_sm_expr2) goto L39;
     goto L40;
     L39:;
@@ -33889,8 +33939,8 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     L45:;
     return;
     L46:;
-    ns1_line(self, 0, __sm_stringTable[1539]);
     ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
     goto L31;
     L32:;
     elemTypeText = ns1_type(self, elementType);
@@ -33901,7 +33951,7 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     return;
     L48:;
     _sm_expr19 = simse_spanOfStr(&tmpl);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]));
     if (_sm_expr2) goto L49;
     goto L50;
     L49:;
@@ -33921,11 +33971,11 @@ void ns1_emitMachine(ns1_Emitter* self, ns1_CgFn* fn, ns3_AstXmlNode* decl, Str*
     ns1_line(self, 0, _sm_expr56);
     ns1_line(self, 1, __sm_stringTable[474]);
     ns1_line(self, 2, __sm_stringTable[722]);
-    ns1_line(self, 1, __sm_stringTable[1539]);
+    ns1_line(self, 1, __sm_stringTable[1540]);
     ns1_line(self, 1, __sm_stringTable[464]);
     ns1_line(self, 1, __sm_stringTable[766]);
-    ns1_line(self, 0, __sm_stringTable[1539]);
     ns1_line(self, 0, __sm_stringTable[1540]);
+    ns1_line(self, 0, __sm_stringTable[1541]);
 }
 // src/codegen/IlMachine.kt
 void ns1_ilMachineMethod(ns11_IlFunction* _sm_out, ns1_Emitter* self, Str* className, ns11_YldMethod* method, ns3_AstXmlNode* selfDecl, ns18_SemFacts* facts, Dictionary<Str, ns3_AstXmlNode>* inferred, List<Str> templateParams) {
@@ -34188,14 +34238,14 @@ void ns1_emitBodyAt(ns1_Emitter* self, ns11_IlFunction* info, List<ns3_AstXmlNod
     goto L12;
     L11:;
     _sm_expr8 = simse_spanOfStr(simse_addressOf(self->ilRefusalError));
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     self->failed = true;
     _sm_base21 = self->ilRefusalError;
     self->error = _sm_base21;
-    self->ilRefusalError = __sm_stringTable[1540];
+    self->ilRefusalError = __sm_stringTable[1541];
     return;
     L14:;
     ns1_failFromInfo(self, info, &emittedReasonText);
@@ -34256,7 +34306,7 @@ void ns1_emitBodyAt(ns1_Emitter* self, ns11_IlFunction* info, List<ns3_AstXmlNod
     _sm_expr17 = ns1_profIndexOf(self, simse_addressOf(info->symbol));
     ns16_profPreamble(&preamble, _sm_expr17);
     _sm_expr8 = simse_spanOfStr(&preamble);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr1) goto L23;
     goto L24;
     L23:;
@@ -35097,7 +35147,7 @@ void ns1_ilDeclTypeText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, Int sl
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns1_ilClosureTypeOfNodeOpt(&closureText, self, &slotType);
@@ -35164,7 +35214,7 @@ void ns1_ilClosureNameOf(Str* _sm_out, ns1_Emitter* self, Str* name) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     typeName = *(ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name));
@@ -35174,7 +35224,7 @@ void ns1_ilClosureNameOf(Str* _sm_out, ns1_Emitter* self, Str* name) {
     if (_sm_expr6) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     *_sm_out = typeName;
@@ -35187,7 +35237,7 @@ void ns1_ilDeclarator(Str* _sm_out, Str* ptr, Str* name) {
     Span<Char> _sm_expr1;
     Bool _sm_expr2;
     _sm_expr1 = simse_spanOfStr(ptr);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -35221,7 +35271,7 @@ void ns1_ilDeclLines(List<Str>* _sm_out, Str* typeText, List<Str>* names) {
     Span<Str> _sm_expr9;
     Span_iterValues_yieldable<Str> _sm_for7;
     base = *(typeText);
-    ptr = __sm_stringTable[1540];
+    ptr = __sm_stringTable[1541];
     L1:;
     _sm_expr1 = simse_lenOf(base);
     _sm_expr2 = _sm_expr1 > 0;
@@ -35280,7 +35330,7 @@ void ns1_ilDeclLines(List<Str>* _sm_out, Str* typeText, List<Str>* names) {
     simse_str_appendStrPtr(line, &piece);
     goto L5;
     L11:;
-    simse_str_appendStr(line, __sm_stringTable[1438]);
+    simse_str_appendStr(line, __sm_stringTable[1439]);
     simse_str_appendStrPtr(line, &piece);
     goto L5;
     L6:;
@@ -35359,7 +35409,7 @@ void ns1_ilDeclGroups(Dictionary<Int, List<Str>>* _sm_out, ns1_Emitter* self, ns
     if (_sm_expr18) goto L7;
     ns1_ilDeclTypeText(&typeText, self, il, slot);
     _sm_expr19 = simse_spanOfStr(&typeText);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]);
     if (_sm_expr2) goto L7;
     index = -1;
     _sm_t_2 = 0;
@@ -35954,7 +36004,7 @@ void ns1_ilCallNode(ns3_AstXmlNode* _sm_out, ns1_Emitter* self, ns11_IlBody* il,
     call = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprCall, _sm_expr6, _sm_expr7};
     first = methodAt + 1;
     ns2_xmlEmptyNode(&callee);
-    closureCall = __sm_stringTable[1540];
+    closureCall = __sm_stringTable[1541];
     recvSlot = -1;
     _sm_expr8 = method->kind;
     _sm_expr9 = ns11_IlMethodKind::Method;
@@ -36039,7 +36089,7 @@ void ns1_ilCallNode(ns3_AstXmlNode* _sm_out, ns1_Emitter* self, ns11_IlBody* il,
     _sm_base34 = simse_addressOf(method->name);
     ns1_ilClosureNameOf(&closureCall, self, _sm_base34);
     _sm_expr27 = simse_spanOfStr(&closureCall);
-    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]));
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
     if (hasDst) goto L19;
     goto L20;
     L19:;
@@ -36053,7 +36103,7 @@ void ns1_ilCallNode(ns3_AstXmlNode* _sm_out, ns1_Emitter* self, ns11_IlBody* il,
     L20:;
     _sm_base38 = simse_addressOf(method->symbol);
     _sm_expr27 = simse_spanOfStr(_sm_base38);
-    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]));
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
     if (hasDst) goto L22;
     goto L23;
     L22:;
@@ -36077,12 +36127,12 @@ void ns1_ilCallNode(ns3_AstXmlNode* _sm_out, ns1_Emitter* self, ns11_IlBody* il,
     goto L28;
     L30:;
     _sm_expr27 = simse_spanOfStr(simse_addressOf(method->packageName));
-    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]));
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
     if (hasDst) goto L29;
     goto L28;
     L29:;
     _sm_expr27 = simse_spanOfStr(simse_addressOf(method->symbol));
-    hasDst = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]);
+    hasDst = equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]);
     if (hasDst) goto L27;
     goto L28;
     L27:;
@@ -36110,7 +36160,7 @@ void ns1_ilCallNode(ns3_AstXmlNode* _sm_out, ns1_Emitter* self, ns11_IlBody* il,
     _sm_base59 = &call;
     ns2_xmlAddChild(_sm_base59, _sm_expr47);
     _sm_expr27 = simse_spanOfStr(&closureCall);
-    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1540]));
+    hasDst = (!equals(simse_addressOf(_sm_expr27), __sm_stringTable[1541]));
     if (hasDst) goto L33;
     goto L34;
     L33:;
@@ -36919,7 +36969,7 @@ void ns2_litCharSpelling(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     end = _sm_expr1 - 1;
@@ -36927,7 +36977,7 @@ void ns2_litCharSpelling(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     _sm_expr3 = (*text)[1];
@@ -36942,7 +36992,7 @@ void ns2_litCharSpelling(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L8;
     goto L9;
     L8:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L9:;
     ns2_litSpellChar(&_sm_expr11, ch);
@@ -36953,7 +37003,7 @@ void ns2_litCharSpelling(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L11;
     goto L12;
     L11:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L12:;
     escape = (*text)[2];
@@ -36969,7 +37019,7 @@ void ns2_litCharSpelling(Str* _sm_out, Str* text) {
     *_sm_out = _sm_expr11;
     return;
     L14:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/common/literals.kt
@@ -36979,7 +37029,7 @@ void ns2_litRawString(Str* _sm_out, Str* text) {
     Bool _sm_expr2;
     Span<Char> _sm_expr3;
     Char ch, _sm_expr11;
-    out = __sm_stringTable[1471];
+    out = __sm_stringTable[1472];
     _sm_expr1 = simse_lenOf((*text));
     end = _sm_expr1 - 1;
     i = 1;
@@ -37041,7 +37091,7 @@ void ns2_litRawString(Str* _sm_out, Str* text) {
 void ns2_litSpellChar(Str* _sm_out, Char ch) {
     Str out;
     Bool _sm_expr1;
-    out = __sm_stringTable[1503];
+    out = __sm_stringTable[1504];
     _sm_expr1 = ch == '\'';
     if (_sm_expr1) goto L1;
     _sm_expr1 = ch == '\\';
@@ -37240,7 +37290,7 @@ Int ns2_opPrecedenceRank(Str* op) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1496]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1497]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -37250,7 +37300,7 @@ Int ns2_opPrecedenceRank(Str* op) {
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1430]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1431]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -37260,21 +37310,21 @@ Int ns2_opPrecedenceRank(Str* op) {
     if (_sm_expr1) goto L13;
     goto L12;
     L13:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1457]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1458]);
     if (_sm_expr1) goto L9;
     L12:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L14;
     goto L11;
     L14:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1425]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1426]);
     if (_sm_expr1) goto L9;
     L11:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L15;
     goto L10;
     L15:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1483]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1484]);
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
@@ -37300,14 +37350,14 @@ Int ns2_opPrecedenceRank(Str* op) {
     if (_sm_expr1) goto L24;
     goto L19;
     L24:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1455]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1456]);
     if (_sm_expr1) goto L17;
     L19:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L25;
     goto L18;
     L25:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1458]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1459]);
     if (_sm_expr1) goto L17;
     goto L18;
     L17:;
@@ -37350,21 +37400,21 @@ Int ns2_opPrecedenceRank(Str* op) {
     if (_sm_expr1) goto L43;
     goto L42;
     L43:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1454]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1455]);
     if (_sm_expr1) goto L39;
     L42:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L44;
     goto L41;
     L44:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1459]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1460]);
     if (_sm_expr1) goto L39;
     L41:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L45;
     goto L40;
     L45:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1444]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1445]);
     if (_sm_expr1) goto L39;
     goto L40;
     L39:;
@@ -37431,7 +37481,7 @@ void ns2_joinStrs(Str* _sm_out, List<Str>* parts, Str* separator) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr2 = simse_lenOf((*separator));
@@ -37447,7 +37497,7 @@ void ns2_joinStrs(Str* _sm_out, List<Str>* parts, Str* separator) {
     len = len + _sm_base1;
     goto L3;
     L4:;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     simse_str_reserve(out, len);
     first = true;
     _sm_expr6 = simse_spanOf(parts);
@@ -37510,7 +37560,7 @@ void ns2_upperFirst(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr3 = substr(text, 0, 1);
@@ -37991,7 +38041,7 @@ void ns2_xmlKindText(Str* _sm_out, ns3_AstNodeCategory kind) {
     *_sm_out = __sm_stringTable[848];
     return;
     L131:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/common/xmlutil.kt
@@ -38245,7 +38295,7 @@ Bool ns2_xmlIsProtocolDecl(ns3_AstXmlNode* node) {
     L2:;
     _sm_expr4 = ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Protocol);
     _sm_base2 = *(_sm_expr4);
-    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1541]));
     return _sm_expr3;
 }
 // src/common/xmlutil.kt
@@ -38303,7 +38353,7 @@ void ns2_xmlLambdaParams(List<Str>* _sm_out, ns3_AstXmlNode* expr) {
     List<Str> _sm_expr3;
     raw = *(ns2_xmlAttr(expr, ns3_AstNodeAttributeKind::Params));
     _sm_expr1 = simse_spanOfStr(&raw);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -38311,7 +38361,7 @@ void ns2_xmlLambdaParams(List<Str>* _sm_out, ns3_AstXmlNode* expr) {
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    _sm_base4 = __sm_stringTable[1508];
+    _sm_base4 = __sm_stringTable[1509];
     _sm_expr3 = split(simse_addressOf(raw), &_sm_base4);
     *_sm_out = _sm_expr3;
     return;
@@ -38344,7 +38394,7 @@ Bool ns2_xmlIsTypeParam(Str* name, List<Str>* typeParams) {
 // src/compiler/CppGen.kt
 ns3_SourceGenTransform ns3_cppGen(ns3_SourceGenContext* ctx) {
     ns3_SourceGenTransform _sm_expr1;
-    _sm_expr1 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr1 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr1;
 }
 // src/compiler/Diagnostics.kt
@@ -38480,9 +38530,9 @@ void ns3_driverResourceRoots(List<Str>* _sm_out, Str* prelude) {
     *_sm_out = roots;
     return;
     L2:;
-    _sm_base4 = __sm_stringTable[1511];
+    _sm_base4 = __sm_stringTable[1512];
     slash = lastIndexOf(prelude, &_sm_base4);
-    _sm_base6 = __sm_stringTable[1472];
+    _sm_base6 = __sm_stringTable[1473];
     backslash = lastIndexOf(prelude, &_sm_base6);
     cut = slash;
     _sm_expr1 = backslash > cut;
@@ -38707,7 +38757,7 @@ void ns3_manifestValues(List<Str>* _sm_out, Str* text, Str* key) {
     Bool _sm_expr2;
     Int colon, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10;
     out = List<Str>();
-    _sm_base2 = __sm_stringTable[1473];
+    _sm_base2 = __sm_stringTable[1474];
     lines = split(text, &_sm_base2);
     _sm_expr1 = simse_spanOf(&lines);
     _sm_for5 = iterValues(simse_addressOf(_sm_expr1));
@@ -38716,7 +38766,7 @@ void ns3_manifestValues(List<Str>* _sm_out, Str* text, Str* key) {
     _sm_expr2 = tryAdvance(&_sm_for5, &rawLine);
     if (!(_sm_expr2)) goto L2;
     line = trim(simse_addressOf(rawLine));
-    _sm_base5 = __sm_stringTable[1514];
+    _sm_base5 = __sm_stringTable[1515];
     colon = indexOf(simse_addressOf(line), &_sm_base5);
     _sm_expr2 = colon > 0;
     if (_sm_expr2) goto L5;
@@ -38801,7 +38851,7 @@ void ns3_driverExpandRoot(Res<Str>* _sm_out, Str* root, Bool isTree, List<Str>* 
     _sm_base1 = *(root);
     simse_list_append((*out), _sm_base1);
     simse_list_append((*outTree), isTree);
-    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -38816,7 +38866,7 @@ void ns3_driverExpandRoot(Res<Str>* _sm_out, Str* root, Bool isTree, List<Str>* 
     _sm_base5 = *(root);
     simse_list_append((*out), _sm_base5);
     simse_list_append((*outTree), isTree);
-    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr3;
     return;
     L4:;
@@ -38838,7 +38888,7 @@ void ns3_driverExpandRoot(Res<Str>* _sm_out, Str* root, Bool isTree, List<Str>* 
     simse_list_append((*outTree), false);
     goto L5;
     L6:;
-    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr3;
     return;
 }
@@ -38908,8 +38958,8 @@ int main(int argc, char** argv) {
     ns1_CgInput _sm_expr186, _sm_expr189;
     driverStartedAt = simse_nowMicros();
     inputs = List<Str>();
-    output = __sm_stringTable[1540];
-    preludePath = __sm_stringTable[1540];
+    output = __sm_stringTable[1541];
+    preludePath = __sm_stringTable[1541];
     extraRoots = List<Str>();
     extraTrees = List<Bool>();
     preludeExplicit = false;
@@ -38926,7 +38976,7 @@ int main(int argc, char** argv) {
     if (_sm_expr2) goto L5;
     goto L4;
     L5:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1443]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1444]);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -39242,7 +39292,7 @@ int main(int argc, char** argv) {
     if (_sm_expr2) goto L108;
     goto L107;
     L108:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1442]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1443]);
     if (_sm_expr2) goto L105;
     L107:;
     _sm_expr2 = _sm_when7_n == 6;
@@ -39293,11 +39343,11 @@ int main(int argc, char** argv) {
     if (_sm_expr2) goto L115;
     goto L116;
     L115:;
-    simse_list_append(extraRoots, __sm_stringTable[1510]);
+    simse_list_append(extraRoots, __sm_stringTable[1511]);
     simse_list_append(extraTrees, true);
     L116:;
     _sm_expr79 = simse_spanOfStr(&output);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]);
     if (_sm_expr2) goto L118;
     goto L119;
     L118:;
@@ -39361,7 +39411,7 @@ int main(int argc, char** argv) {
     L127:;
     preludeFiles = List<Str>();
     _sm_expr79 = simse_spanOfStr(&resolvedPrelude);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]));
     if (_sm_expr2) goto L128;
     goto L137;
     L128:;
@@ -39472,7 +39522,7 @@ int main(int argc, char** argv) {
     L145:;
     compilerResources = List<ns17_ResourceItem>();
     _sm_expr79 = simse_spanOfStr(&resolvedPrelude);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]));
     if (_sm_expr2) goto L146;
     goto L147;
     L146:;
@@ -39544,7 +39594,7 @@ int main(int argc, char** argv) {
     L155:;
     _sm_base70 = simse_addressOf(generated.Value);
     _sm_expr79 = simse_spanOfStr(_sm_base70);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]));
     if (_sm_expr2) goto L156;
     goto L157;
     L156:;
@@ -39682,7 +39732,7 @@ int main(int argc, char** argv) {
     _sm_base114 = &propagateDecls;
     ns14_propRewriteModule(&error, _sm_base111, _sm_base112, _sm_base114);
     _sm_expr79 = simse_spanOfStr(&error);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]));
     if (_sm_expr2) goto L180;
     goto L181;
     L180:;
@@ -39704,7 +39754,7 @@ int main(int argc, char** argv) {
     _sm_base120 = &propagateDecls;
     ns14_propRewriteModule(&_sm_error_2, _sm_base117, _sm_base118, _sm_base120);
     _sm_expr79 = simse_spanOfStr(&_sm_error_2);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr79), __sm_stringTable[1541]));
     if (_sm_expr2) goto L184;
     goto L185;
     L184:;
@@ -39902,7 +39952,7 @@ int main(int argc, char** argv) {
     simse_eprintln(_sm_expr192);
     return 1;
     L219:;
-    _sm_base168 = __sm_stringTable[1482];
+    _sm_base168 = __sm_stringTable[1483];
     _sm_expr2 = ns3_diagOn(&_sm_base168);
     if (_sm_expr2) goto L220;
     goto L221;
@@ -39918,7 +39968,7 @@ int main(int argc, char** argv) {
     std::memcpy(__sm_catP, ", inlined at their use: ", 24);
     __sm_catP = __sm_catP + 24;
     std::memcpy(__sm_catP, foldedText.data(), foldedText.size());
-    ns3_diagTrace(__sm_stringTable[1482], _sm_expr194);
+    ns3_diagTrace(__sm_stringTable[1483], _sm_expr194);
     L221:;
     _sm_expr2 = ns11_ilVerifyReported();
     if (_sm_expr2) goto L222;
@@ -40013,17 +40063,17 @@ void ns3_sourceGenArg(Str* _sm_out, Str* args, Int index) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
-    _sm_base2 = __sm_stringTable[1508];
+    _sm_base2 = __sm_stringTable[1509];
     parts = split(args, &_sm_base2);
     _sm_expr1 = simse_lenOf(parts);
     _sm_expr2 = index >= _sm_expr1;
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     _sm_expr6 = parts[index];
@@ -40045,7 +40095,7 @@ void ns3_sourceGenArgs(List<Str>* _sm_out, Str* args) {
     *_sm_out = out;
     return;
     L2:;
-    _sm_base2 = __sm_stringTable[1508];
+    _sm_base2 = __sm_stringTable[1509];
     out = split(args, &_sm_base2);
     *_sm_out = out;
     return;
@@ -40115,7 +40165,7 @@ ns3_SourceGenTransform ns3_ktGen(ns3_SourceGenContext* ctx) {
     std::memcpy(__sm_catP, ":source", 7);
     ns3_sourceGenResText(&source, ctx->state, &key);
     _sm_expr5 = simse_spanOfStr(&source);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -40180,13 +40230,13 @@ ns3_SourceGenTransform ns3_nativeInvokeGen(ns3_SourceGenContext* ctx) {
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
     L6:;
     ns3_nativeInvokeEmit(&_sm_expr4, ctx);
     return _sm_expr4;
     L4:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
 }
 // src/compiler/NativeInvokeGen.kt
@@ -40196,7 +40246,7 @@ void ns3_nativeInvokeDeclare(ns3_SourceGenTransform* _sm_out, ns3_SourceGenConte
     Bool _sm_expr2;
     ns3_SourceGenTransform _sm_expr3;
     ns3_parameter(&_sm_expr1, ctx, 0);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr1))), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr1))), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -40209,13 +40259,13 @@ void ns3_nativeInvokeDeclare(ns3_SourceGenTransform* _sm_out, ns3_SourceGenConte
     __sm_catP = __sm_catP + _sm_base3.size();
     std::memcpy(__sm_catP, "' names no library (@SmGen(\"native\", \"<library>\", \"<symbol>\"))", 62);
     ctx->error = _sm_base1;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L2:;
     ns3_nativeInvokeThunkName(&_sm_base6, simse_addressOf(ctx->declName));
     ctx->symbol = _sm_base6;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -40256,14 +40306,14 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L2:;
     ns3_parameter(&library, ctx, 0);
     ns3_parameter(&symbol, ctx, 1);
     _sm_expr4 = simse_spanOfStr(&symbol);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]);
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -40284,7 +40334,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     typeNode = ns2_xmlChildPtr(param, ns3_AstNodeKind::Type);
     ns3_nativeInvokeParamType(&valueType, typeNode);
     _sm_expr4 = simse_spanOfStr(&valueType);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]);
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -40297,7 +40347,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     __sm_catP = __sm_catP + declNameText.size();
     std::memcpy(__sm_catP, "' has a parameter type the generator cannot map", 47);
     ctx->error = _sm_base8;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L8:;
@@ -40353,7 +40403,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     ns3_nativeInvokeValueType(&retValue, retNode);
     ns3_nativeInvokeNativeType(&retNative, retNode);
     _sm_expr4 = simse_spanOfStr(&retValue);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]);
     if (_sm_expr1) goto L16;
     goto L17;
     L16:;
@@ -40366,7 +40416,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     __sm_catP = __sm_catP + declNameText2.size();
     std::memcpy(__sm_catP, "' has a return type the generator cannot map", 44);
     ctx->error = _sm_base21;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L17:;
@@ -40421,7 +40471,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     if (_sm_expr1) goto L20;
     goto L21;
     L20:;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L21:;
@@ -40443,7 +40493,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     __sm_catP = __sm_catP + thunk.size();
     std::memcpy(__sm_catP, "' with a different binding - rename one", 39);
     ctx->error = _sm_base47;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L19:;
@@ -40456,7 +40506,7 @@ void ns3_nativeInvokeEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext*
     _sm_base58 = ctx->sections;
     _sm_base60 = __sm_stringTable[1126];
     ns3_add(_sm_base58, &_sm_base60, &thunk, &body);
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -40517,7 +40567,7 @@ void ns3_nativeInvokeBody(Str* _sm_out, Str* signature, Str* nativeSig, Str* lib
     __sm_catP = __sm_catP + _sm_base13.size();
     *__sm_catP = (char) ('\n');
     simse_str_appendStr(body, _sm_expr8);
-    simse_str_appendStr(body, __sm_stringTable[1539]);
+    simse_str_appendStr(body, __sm_stringTable[1540]);
     *_sm_out = body;
     return;
 }
@@ -40542,7 +40592,7 @@ void ns3_nativeInvokeDefault(Str* _sm_out, Str* retValue) {
     *_sm_out = __sm_stringTable[721];
     return;
     L4:;
-    _sm_base2 = __sm_stringTable[1506];
+    _sm_base2 = __sm_stringTable[1507];
     _sm_expr2 = endsWith(retValue, &_sm_base2);
     if (_sm_expr2) goto L5;
     goto L6;
@@ -40598,7 +40648,7 @@ void ns3_nativeInvokeCall(Str* _sm_out, Str* retValue, Str* args) {
     *_sm_out = _sm_expr3;
     return;
     L4:;
-    _sm_base8 = __sm_stringTable[1506];
+    _sm_base8 = __sm_stringTable[1507];
     _sm_expr2 = endsWith(retValue, &_sm_base8);
     if (_sm_expr2) goto L5;
     goto L6;
@@ -40654,11 +40704,11 @@ void ns3_nativeInvokeValueType(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     _sm_expr4 = ns2_xmlChildPtr(typeNode, ns3_AstNodeKind::Inner);
     ns3_nativeInvokeValueType(&inner, _sm_expr4);
     _sm_expr5 = simse_spanOfStr(&inner);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     _sm_expr7.resize(1 + inner.size());
@@ -40674,7 +40724,7 @@ void ns3_nativeInvokeValueType(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L8:;
     name = *(ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name));
@@ -40761,7 +40811,7 @@ void ns3_nativeInvokeValueType(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     *_sm_out = __sm_stringTable[1351];
     return;
     L29:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/compiler/NativeInvokeGen.kt
@@ -40785,7 +40835,7 @@ void ns3_nativeInvokeParamType(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     _sm_expr5 = ns2_xmlChildPtr(typeNode, ns3_AstNodeKind::Inner);
     ns3_nativeInvokeValueType(&inner, _sm_expr5);
     _sm_expr6 = simse_spanOfStr(&inner);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -40881,7 +40931,7 @@ void ns3_nativeInvokeJoin(Str* _sm_out, List<Str>* parts) {
     Bool first, _sm_expr2;
     Span<Str> _sm_expr1;
     Span_iter_yieldable<Str> _sm_for2;
-    separator = __sm_stringTable[1438];
+    separator = __sm_stringTable[1439];
     Str out;
     initByValue(simse_addressOf(out));
     first = true;
@@ -41327,7 +41377,7 @@ ns3_SourceGenTransform ns3_resGen(ns3_SourceGenContext* ctx) {
     ns3_resGenEmit(&_sm_expr4, ctx);
     return _sm_expr4;
     L4:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     return _sm_expr4;
 }
 // src/compiler/ResGen.kt
@@ -41339,12 +41389,12 @@ void ns3_resGenDeclare(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ct
     ns3_SourceGenTransform _sm_expr3;
     ns3_parameter(&named, ctx, 1);
     _sm_expr1 = simse_spanOfStr(&named);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
     ctx->symbol = named;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -41361,7 +41411,7 @@ void ns3_resGenDeclare(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ct
     ns3_sourceGenResText(&_sm_base5, ctx->state, &key);
     ctx->symbol = _sm_base5;
     L4:;
-    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr3 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     *_sm_out = _sm_expr3;
     return;
 }
@@ -41380,7 +41430,7 @@ void ns3_resGenEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ctx) 
     L3:;
     _sm_expr1 = ns3_isReached(ctx);
     if (_sm_expr1) goto L2;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr4;
     return;
     L2:;
@@ -41389,7 +41439,7 @@ void ns3_resGenEmit(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ctx) 
     if (_sm_expr6) goto L5;
     goto L6;
     L5:;
-    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr4 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr4;
     return;
     L6:;
@@ -41509,11 +41559,11 @@ void ns3_resGenAlways(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ctx
     if (_sm_expr2) goto L20;
     goto L21;
     L20:;
-    _sm_expr27 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1540]};
+    _sm_expr27 = ns3_SourceGenTransform{ns3_SourceTransformation::AlreadyExisting, __sm_stringTable[1541]};
     *_sm_out = _sm_expr27;
     return;
     L21:;
-    _sm_expr27 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1540]};
+    _sm_expr27 = ns3_SourceGenTransform{ns3_SourceTransformation::ChangedOutput, __sm_stringTable[1541]};
     *_sm_out = _sm_expr27;
     return;
 }
@@ -42086,7 +42136,7 @@ void ns3_runSourceGen(ns3_SourceGenTransform* _sm_out, ns3_SourceGenContext* ctx
     __sm_catP = __sm_catP + ctxNameText.size();
     *__sm_catP = (char) ('\'');
     ctx->error = _sm_base3;
-    _sm_expr2 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1540]};
+    _sm_expr2 = ns3_SourceGenTransform{ns3_SourceTransformation::None, __sm_stringTable[1541]};
     *_sm_out = _sm_expr2;
     return;
     L2:;
@@ -42140,7 +42190,7 @@ void ns3_sourceGenDeclare(Res<Str>* _sm_out, ns3_AstXmlNode* decl, Str* fileName
     _sm_expr7 = ns3_sourceGenSink();
     _sm_base8 = *(decl);
     _sm_base9 = *(fileName);
-    ctx = ns3_SourceGenContext{name, ns3_SourceGenPhase::Declare, _sm_base8, declName, _sm_expr5, symbol, __sm_stringTable[1540], __sm_stringTable[1540], _sm_base9, prelude, _sm_expr6, _sm_expr7, nullptr};
+    ctx = ns3_SourceGenContext{name, ns3_SourceGenPhase::Declare, _sm_base8, declName, _sm_expr5, symbol, __sm_stringTable[1541], __sm_stringTable[1541], _sm_base9, prelude, _sm_expr6, _sm_expr7, nullptr};
     _sm_base11 = &ctx;
     {
         ns3_SourceGenTransform _sm_sret61;
@@ -42198,7 +42248,7 @@ void ns3_sourceGenEmit(Res<Str>* _sm_out, ns3_Sections* sections, Dictionary<Str
     _sm_base8 = request->parameters;
     _sm_base9 = request->symbol;
     _sm_base10 = request->fileName;
-    ctx = ns3_SourceGenContext{_sm_base4, ns3_SourceGenPhase::Emit, _sm_base6, _sm_base7, _sm_base8, _sm_base9, __sm_stringTable[1540], __sm_stringTable[1540], _sm_base10, request->prelude, _sm_expr3, sections, reachedNames};
+    ctx = ns3_SourceGenContext{_sm_base4, ns3_SourceGenPhase::Emit, _sm_base6, _sm_base7, _sm_base8, _sm_base9, __sm_stringTable[1541], __sm_stringTable[1541], _sm_base10, request->prelude, _sm_expr3, sections, reachedNames};
     _sm_base12 = &ctx;
     {
         ns3_SourceGenTransform _sm_sret53;
@@ -42225,7 +42275,7 @@ void ns3_sourceGenEmit(Res<Str>* _sm_out, ns3_Sections* sections, Dictionary<Str
     _sm_expr10 = List<Str>();
     _sm_expr11 = ns3_sourceGenTree();
     _sm_base16 = gen.name;
-    program = ns3_SourceGenContext{_sm_base16, ns3_SourceGenPhase::Emit, _sm_expr9, __sm_stringTable[1540], _sm_expr10, __sm_stringTable[1540], __sm_stringTable[1540], __sm_stringTable[1540], __sm_stringTable[1540], false, _sm_expr11, sections, reachedNames};
+    program = ns3_SourceGenContext{_sm_base16, ns3_SourceGenPhase::Emit, _sm_expr9, __sm_stringTable[1541], _sm_expr10, __sm_stringTable[1541], __sm_stringTable[1541], __sm_stringTable[1541], __sm_stringTable[1541], false, _sm_expr11, sections, reachedNames};
     _sm_base18 = &program;
     {
         ns3_SourceGenTransform _sm_sret78;
@@ -42241,7 +42291,7 @@ void ns3_sourceGenEmit(Res<Str>* _sm_out, ns3_Sections* sections, Dictionary<Str
     *_sm_out = _sm_expr6;
     return;
     L6:;
-    _sm_expr6 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr6 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr6;
     return;
 }
@@ -42283,7 +42333,7 @@ void ns3_sourceGenReparseSource(Res<Str>* _sm_out) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr7 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr7 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr7;
     return;
     L6:;
@@ -42357,7 +42407,7 @@ void ns3_sourceGenReparseNode(Res<Str>* _sm_out, ns3_AstXmlNode* node, List<Str>
     *_sm_out = child;
     return;
     L9:;
-    _sm_expr15 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr15 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr15;
     return;
 }
@@ -42382,7 +42432,7 @@ void ns3_sourceGenReparseDecl(Res<Str>* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr3;
     return;
     L2:;
@@ -42392,7 +42442,7 @@ void ns3_sourceGenReparseDecl(Res<Str>* _sm_out, ns3_AstXmlNode* decl) {
     _sm_expr7 = ns3_sourceGenTree();
     _sm_base6 = *(decl);
     _sm_base7 = *(_sm_expr4);
-    ctx = ns3_SourceGenContext{name, ns3_SourceGenPhase::Reparse, _sm_base6, _sm_base7, _sm_expr6, __sm_stringTable[1540], __sm_stringTable[1540], __sm_stringTable[1540], __sm_stringTable[1540], false, _sm_expr7, nullptr, nullptr};
+    ctx = ns3_SourceGenContext{name, ns3_SourceGenPhase::Reparse, _sm_base6, _sm_base7, _sm_expr6, __sm_stringTable[1541], __sm_stringTable[1541], __sm_stringTable[1541], __sm_stringTable[1541], false, _sm_expr7, nullptr, nullptr};
     _sm_base10 = &ctx;
     ns3_runSourceGen(&answer, _sm_base10);
     _sm_expr8 = simse_lenOf((*(simse_addressOf(ctx.error))));
@@ -42421,7 +42471,7 @@ void ns3_sourceGenReparseDecl(Res<Str>* _sm_out, ns3_AstXmlNode* decl) {
     *_sm_out = _sm_expr3;
     return;
     L6:;
-    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1540]);
+    _sm_expr3 = simse_resOk<Str>(__sm_stringTable[1541]);
     *_sm_out = _sm_expr3;
     return;
 }
@@ -42604,7 +42654,7 @@ void ns3_tgShapeError(Str* _sm_out, ns3_TgTest* test, ns3_AstXmlNode* decl) {
     *_sm_out = _sm_expr3;
     return;
     L12:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/compiler/TestGen.kt
@@ -42708,7 +42758,7 @@ void ns3_tgSuite(Res<Str>* _sm_out, List<ns3_AstXmlNode>* modules, List<Str>* fi
     test = ns3_TgTest{pkg, _sm_base9, fileName, _sm_expr14, _sm_expr15};
     ns3_tgShapeError(&shape, &test, child);
     _sm_expr16 = simse_spanOfStr(&shape);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr2) goto L12;
     goto L13;
     L12:;
@@ -42879,7 +42929,7 @@ void ns3_tgSuite(Res<Str>* _sm_out, List<ns3_AstXmlNode>* modules, List<Str>* fi
     simse_str_appendStr(out, __sm_stringTable[533]);
     L36:;
     simse_str_appendStr(out, __sm_stringTable[654]);
-    simse_str_appendStr(out, __sm_stringTable[1422]);
+    simse_str_appendStr(out, __sm_stringTable[1423]);
     _sm_expr18 = simse_resOk<Str>(out);
     *_sm_out = _sm_expr18;
     return;
@@ -42918,7 +42968,7 @@ void ns4_diagRememberSource(Str* fileName, Str* text) {
     _sm_base1 = &ns4_diagSourceFiles;
     _sm_base2 = *(fileName);
     simse_list_append((*_sm_base1), _sm_base2);
-    _sm_base4 = __sm_stringTable[1473];
+    _sm_base4 = __sm_stringTable[1474];
     _sm_expr1 = split(text, &_sm_base4);
     _sm_base5 = &ns4_diagSourceLines;
     simse_list_append((*_sm_base5), _sm_expr1);
@@ -42956,7 +43006,7 @@ void ns4_diagParseSite(Opt<ns4_DiagSite>* _sm_out, Str* diagnostic) {
     ns4_DiagSite _sm_expr30;
     Opt<ns4_DiagSite> _sm_expr31;
     text = *(diagnostic);
-    _sm_base2 = __sm_stringTable[1514];
+    _sm_base2 = __sm_stringTable[1515];
     colon = indexOf(simse_addressOf(text), &_sm_base2);
     _sm_span66 = simse_spanOfStr(&text);
     L1:;
@@ -43069,7 +43119,7 @@ void ns4_diagDigits(Str* _sm_out, Str* text, Int start) {
     Bool _sm_expr2;
     Span<Char> _sm_expr3;
     Char _sm_expr4, _sm_expr10;
-    digits = __sm_stringTable[1540];
+    digits = __sm_stringTable[1541];
     i = start;
     L1:;
     _sm_expr1 = simse_lenOf((*text));
@@ -43105,7 +43155,7 @@ void ns4_diagExpandTabs(Str* _sm_out, Str* text) {
     Bool _sm_expr2;
     Span<Char> _sm_expr5;
     Span_iterValues_yieldable<Char> _sm_for1;
-    _sm_base2 = __sm_stringTable[1474];
+    _sm_base2 = __sm_stringTable[1475];
     _sm_expr1 = find(text, &_sm_base2);
     _sm_expr2 = _sm_expr1 < 0;
     if (_sm_expr2) goto L1;
@@ -43114,7 +43164,7 @@ void ns4_diagExpandTabs(Str* _sm_out, Str* text) {
     *_sm_out = *(text);
     return;
     L2:;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr1 = simse_lenOf((*text));
     _sm_expr4 = _sm_expr1 * 4;
     simse_str_reserve(out, _sm_expr4);
@@ -43231,7 +43281,7 @@ void ns4_diagRender(Str* _sm_out, Str* diagnostic) {
     *_sm_out = *(diagnostic);
     return;
     L4:;
-    lineText = __sm_stringTable[1540];
+    lineText = __sm_stringTable[1541];
     _sm_expr4 = parsed.line;
     _sm_expr1 = _sm_expr4 >= 1;
     if (_sm_expr1) goto L7;
@@ -43269,7 +43319,7 @@ void ns4_diagRender(Str* _sm_out, Str* diagnostic) {
     ns4_diagExpandTabs(&caretPad, &_sm_expr17);
     numberText = toString((simse_addressOf(parsed.line)));
     columnText = toString((simse_addressOf(parsed.column)));
-    numberPad = __sm_stringTable[1540];
+    numberPad = __sm_stringTable[1541];
     n = 0;
     L12:;
     _sm_expr4 = simse_lenOf(numberText);
@@ -43279,7 +43329,7 @@ void ns4_diagRender(Str* _sm_out, Str* diagnostic) {
     n = n + 1;
     goto L12;
     L13:;
-    _sm_base12 = __sm_stringTable[1473];
+    _sm_base12 = __sm_stringTable[1474];
     messageLines = split((simse_addressOf(parsed.message)), &_sm_base12);
     firstMessage = simse_addressOf(messageLines[0]);
     fileText = simse_addressOf(parsed.file);
@@ -43568,22 +43618,22 @@ List<Func<ns10_ScanMatch(Span<Char>)>> ns10_makeTokenStartTable() {
     _sm_base8 = __sm_stringTable[1303];
     ns10_markScan(_sm_base6, &_sm_base8, ns10_matchEndOfLine);
     _sm_base10 = &table;
-    _sm_base12 = __sm_stringTable[1471];
+    _sm_base12 = __sm_stringTable[1472];
     ns10_markScan(_sm_base10, &_sm_base12, ns10_matchStringLiteral);
     _sm_base14 = &table;
-    _sm_base16 = __sm_stringTable[1532];
+    _sm_base16 = __sm_stringTable[1533];
     ns10_markScan(_sm_base14, &_sm_base16, ns10_matchRawStringLiteral);
     _sm_base18 = &table;
-    _sm_base20 = __sm_stringTable[1503];
+    _sm_base20 = __sm_stringTable[1504];
     ns10_markScan(_sm_base18, &_sm_base20, ns10_matchCharLiteral);
     _sm_base22 = &table;
-    _sm_base24 = __sm_stringTable[1520];
+    _sm_base24 = __sm_stringTable[1521];
     ns10_markScan(_sm_base22, &_sm_base24, ns10_matchAttribute);
     _sm_base26 = &table;
-    _sm_base28 = __sm_stringTable[1531];
+    _sm_base28 = __sm_stringTable[1532];
     ns10_markScan(_sm_base26, &_sm_base28, ns10_matchName);
     _sm_base30 = &table;
-    _sm_base32 = __sm_stringTable[1511];
+    _sm_base32 = __sm_stringTable[1512];
     ns10_markScan(_sm_base30, &_sm_base32, ns10_matchCommentOrOperator);
     _sm_base34 = &table;
     _sm_base36 = __sm_stringTable[735];
@@ -43640,13 +43690,13 @@ void ns10_markScan(List<Func<ns10_ScanMatch(Span<Char>)>>* table, Str* chars, Fu
 // src/lex/Scanner.kt
 List<Str> ns10_makeReservedWords() {
     List<Str> words;
-    words = List<Str>{__sm_stringTable[1224], __sm_stringTable[1317], __sm_stringTable[1417], __sm_stringTable[1418], __sm_stringTable[1400], __sm_stringTable[1156], __sm_stringTable[1255], __sm_stringTable[1399], __sm_stringTable[1481], __sm_stringTable[1318], __sm_stringTable[1350], __sm_stringTable[1229], __sm_stringTable[1335], __sm_stringTable[1319], __sm_stringTable[930], __sm_stringTable[1146], __sm_stringTable[1349], __sm_stringTable[1222], __sm_stringTable[983], __sm_stringTable[1352], __sm_stringTable[1256], __sm_stringTable[1067], __sm_stringTable[1083], __sm_stringTable[1250]};
+    words = List<Str>{__sm_stringTable[1224], __sm_stringTable[1317], __sm_stringTable[1417], __sm_stringTable[1418], __sm_stringTable[1400], __sm_stringTable[1156], __sm_stringTable[1255], __sm_stringTable[1399], __sm_stringTable[1482], __sm_stringTable[1318], __sm_stringTable[1350], __sm_stringTable[1229], __sm_stringTable[1335], __sm_stringTable[1319], __sm_stringTable[930], __sm_stringTable[1146], __sm_stringTable[1349], __sm_stringTable[1222], __sm_stringTable[983], __sm_stringTable[1352], __sm_stringTable[1256], __sm_stringTable[1067], __sm_stringTable[1083], __sm_stringTable[1250]};
     return words;
 }
 // src/lex/Scanner.kt
 List<Str> ns10_makeMultiCharOperators() {
     List<Str> operators;
-    operators = List<Str>{__sm_stringTable[1441], __sm_stringTable[1457], __sm_stringTable[1425], __sm_stringTable[1455], __sm_stringTable[1458], __sm_stringTable[1430], __sm_stringTable[1496], __sm_stringTable[1437], __sm_stringTable[1440], __sm_stringTable[1434], __sm_stringTable[1446], __sm_stringTable[1429], __sm_stringTable[1431], __sm_stringTable[1494], __sm_stringTable[1475], __sm_stringTable[1368], __sm_stringTable[1370], __sm_stringTable[1454], __sm_stringTable[1459], __sm_stringTable[1436], __sm_stringTable[1439], __sm_stringTable[1444]};
+    operators = List<Str>{__sm_stringTable[1442], __sm_stringTable[1458], __sm_stringTable[1426], __sm_stringTable[1456], __sm_stringTable[1459], __sm_stringTable[1431], __sm_stringTable[1497], __sm_stringTable[1438], __sm_stringTable[1441], __sm_stringTable[1435], __sm_stringTable[1447], __sm_stringTable[1430], __sm_stringTable[1432], __sm_stringTable[1495], __sm_stringTable[1476], __sm_stringTable[1368], __sm_stringTable[1370], __sm_stringTable[1455], __sm_stringTable[1460], __sm_stringTable[1437], __sm_stringTable[1440], __sm_stringTable[1445]};
     return operators;
 }
 // src/lex/Scanner.kt
@@ -44389,7 +44439,7 @@ void ns10_nextToken(Res<ns10_Token>* _sm_out, ns10_Scanner* self) {
     goto L2;
     L1:;
     _sm_expr4 = ns2_SourcePos{self->pos, self->line, self->column};
-    _sm_expr5 = ns10_Token{__sm_stringTable[1540], ns10_TokenKind::Eof, _sm_expr4};
+    _sm_expr5 = ns10_Token{__sm_stringTable[1541], ns10_TokenKind::Eof, _sm_expr4};
     _sm_expr6 = simse_resOk<ns10_Token>(_sm_expr5);
     *_sm_out = _sm_expr6;
     return;
@@ -44632,7 +44682,7 @@ void ns11_callSurface(ns11_IlCallSurface* _sm_out, ns11_IlExtractor* self, ns3_A
     _sm_expr8 = _sm_expr2;
     _sm_sc1:;
     receiverIsEnum = _sm_expr8;
-    baseName = __sm_stringTable[1540];
+    baseName = __sm_stringTable[1541];
     ns2_xmlKind(&_sm_expr6, lhs);
     _sm_expr7 = ns3_AstNodeCategory::ExprName;
     _sm_expr2 = _sm_expr6 == _sm_expr7;
@@ -44826,11 +44876,11 @@ Bool ns11_exprIsShortCircuit(ns3_AstXmlNode* e) {
     L2:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr5 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1430]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1431]);
     _sm_expr4 = _sm_expr3;
     if (_sm_expr4) goto _sm_sc1;
     _sm_expr5 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1496]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1497]);
     _sm_expr4 = _sm_expr3;
     _sm_sc1:;
     return _sm_expr4;
@@ -45011,7 +45061,7 @@ void ns11_lowerShortCircuit(ns3_AstXmlNode* _sm_out, ns11_ExprFlattener* self, n
     L6:;
     ns11_roleName(&test, self, ns3_AstNodeKind::Cond, &name, line, column);
     _sm_expr8 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[1496]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[1497]);
     if (_sm_expr2) goto L8;
     goto L9;
     L8:;
@@ -45758,9 +45808,9 @@ void ns11_lowerBody(ns11_LinLowered* _sm_out, ns11_LinLowerer* self, List<ns3_As
     List<ns3_AstXmlNode> out;
     ns11_LinLowered _sm_expr1;
     out = List<ns3_AstXmlNode>();
-    _sm_base2 = __sm_stringTable[1540];
+    _sm_base2 = __sm_stringTable[1541];
     _sm_base1 = &_sm_base2;
-    _sm_base4 = __sm_stringTable[1540];
+    _sm_base4 = __sm_stringTable[1541];
     _sm_base3 = &_sm_base4;
     ns11_lowerStmts(self, stmts, _sm_base1, _sm_base3, &out);
     _sm_expr1 = ns11_LinLowered{out, self->changed};
@@ -45817,7 +45867,7 @@ void ns11_lowerStmt(ns11_LinLowerer* self, ns3_AstXmlNode* stmt, Str* breakTo, S
     goto L8;
     L7:;
     _sm_expr7 = simse_spanOfStr(breakTo);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr2) goto L9;
     goto L10;
     L9:;
@@ -45838,7 +45888,7 @@ void ns11_lowerStmt(ns11_LinLowerer* self, ns3_AstXmlNode* stmt, Str* breakTo, S
     goto L13;
     L12:;
     _sm_expr7 = simse_spanOfStr(continueTo);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr2) goto L14;
     goto L15;
     L14:;
@@ -45920,10 +45970,10 @@ Bool ns11_containsShortCircuit(ns11_LinLowerer* self, ns3_AstXmlNode* e) {
     L1:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1430]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1431]);
     if (_sm_expr3) goto L3;
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1496]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1497]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -45960,10 +46010,10 @@ Bool ns11_isDecomposable(ns11_LinLowerer* self, ns3_AstXmlNode* e) {
     L1:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1430]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1431]);
     if (_sm_expr3) goto L3;
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1496]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1497]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -45985,7 +46035,7 @@ Bool ns11_isDecomposable(ns11_LinLowerer* self, ns3_AstXmlNode* e) {
     L8:;
     _sm_expr16 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op);
     _sm_base7 = *(_sm_expr16);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base7))), __sm_stringTable[1499]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base7))), __sm_stringTable[1500]);
     if (_sm_expr3) goto L6;
     goto L7;
     L6:;
@@ -46014,16 +46064,16 @@ void ns11_lowerCondition(ns11_LinLowerer* self, ns3_AstXmlNode* cond, Str* trueT
     L1:;
     op = *(ns2_xmlAttr(cond, ns3_AstNodeAttributeKind::Op));
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1430]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1431]);
     if (_sm_expr3) goto L3;
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1496]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1497]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
     ns11_freshLabel(&mid, self);
     _sm_expr4 = simse_spanOfStr(&op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1430]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1431]);
     if (_sm_expr3) goto L6;
     goto L7;
     L6:;
@@ -46053,7 +46103,7 @@ void ns11_lowerCondition(ns11_LinLowerer* self, ns3_AstXmlNode* cond, Str* trueT
     L11:;
     _sm_expr19 = ns2_xmlAttr(cond, ns3_AstNodeAttributeKind::Op);
     _sm_base14 = *(_sm_expr19);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base14))), __sm_stringTable[1499]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base14))), __sm_stringTable[1500]);
     if (_sm_expr3) goto L9;
     goto L10;
     L9:;
@@ -46436,7 +46486,7 @@ void ns11_ilEmptyBody(ns11_IlBody* _sm_out) {
     _sm_expr8 = List<ns11_IlOp>();
     _sm_expr9 = List<Int>();
     _sm_expr10 = List<Int>();
-    _sm_expr11 = ns11_IlBody{__sm_stringTable[1540], 0, __sm_stringTable[1540], __sm_stringTable[1540], _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10};
+    _sm_expr11 = ns11_IlBody{__sm_stringTable[1541], 0, __sm_stringTable[1541], __sm_stringTable[1541], _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10};
     *_sm_out = _sm_expr11;
     return;
 }
@@ -46610,7 +46660,7 @@ void ns11_ilAppendTable(Str* out, Str label, List<Str>* entries) {
     first = false;
     goto L3;
     L4:;
-    simse_str_appendStr((*out), __sm_stringTable[1473]);
+    simse_str_appendStr((*out), __sm_stringTable[1474]);
 }
 // src/linear/LinearFormCall.kt
 Bool ns11_ilCalleeIsCallableLocal(ns11_IlExtractor* self, Str name) {
@@ -46635,59 +46685,60 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     Char* __sm_catP;
     Int __sm_catAt;
     Str _sm_base12, _sm_base51, _sm_base72, _sm_base140, _sm_base196, _sm_base198, _sm_base200,
-        _sm_base219, _sm_base301, _sm_base313, _sm_base323, calleeName, callName, className, _sm_expr16,
+        _sm_base222, _sm_base304, _sm_base316, _sm_base326, calleeName, callName, className, _sm_expr16,
         _sm_expr19, typeText, targetPackage, ambiguity, missing, _sm_expr166, what, them, _sm_expr169,
-        writesMask, placesMask, _sm_expr245, _sm_expr248, _sm_expr267, nativeSymbol, _sm_expr276;
+        writesMask, placesMask, _sm_expr249, _sm_expr252, _sm_expr272, nativeSymbol, _sm_expr281;
     ns3_AstXmlNode* _sm_base20, * _sm_base47, * _sm_base65, * _sm_base75, * _sm_base78, * _sm_base83,
         * _sm_base99, * _sm_base100, * _sm_base101, * _sm_base115, * _sm_base126, * _sm_base138,
         * _sm_base151, * _sm_base156, * _sm_base157, * _sm_base166, * _sm_base170, * _sm_base186,
-        * _sm_base187, * _sm_base191, * _sm_base232, * _sm_base236, * _sm_base241, * _sm_base246,
-        * _sm_base247, * _sm_base248, * _sm_base249, * _sm_base305, * callee, * lhs, * found, * pt, * bound;
+        * _sm_base187, * _sm_base191, * _sm_base235, * _sm_base239, * _sm_base244, * _sm_base249,
+        * _sm_base250, * _sm_base251, * _sm_base252, * _sm_base308, * callee, * lhs, * found, * pt, * bound;
     List<ns11_IlVar>* _sm_base27;
-    ns11_IlBody* _sm_base28, * _sm_base59, * _sm_base129, * _sm_base208;
-    ns3_AstXmlNode _sm_base34, _sm_base93, _sm_base176, _sm_base303, fieldType, _sm_expr22, _sm_expr29,
+    ns11_IlBody* _sm_base28, * _sm_base59, * _sm_base129, * _sm_base211;
+    ns3_AstXmlNode _sm_base34, _sm_base93, _sm_base176, _sm_base306, fieldType, _sm_expr22, _sm_expr29,
         _sm_expr30, captureType, _sm_expr42, calleeType, result, pointed, target, receiverNode, listType,
         element, paramOwner, decl, slotType, holder, asType, dstType, setter, recvType, _sm_recvType_2,
-        argNode, _sm_expr127, pattern, recvPattern, _sm_expr144, _sm_expr174, _sm_expr178, _sm_expr179,
-        param, _sm_argNode_2, _sm_expr203, mapped, paramType, _sm_mapped_2, _sm_expr241, callType,
-        _sm_expr246, explicitType, _sm_expr259, _sm_expr268;
+        argNode, _sm_expr127, pattern, recvPattern, _sm_expr144, spellingType, _sm_expr176, _sm_expr180,
+        _sm_expr181, param, _sm_argNode_2, _sm_expr205, mapped, paramType, _sm_mapped_2, _sm_expr245,
+        callType, _sm_expr250, explicitType, _sm_expr264, _sm_expr273;
     Dictionary<Str, Bool>* _sm_base41;
     ns11_IlFunction* _sm_base42;
     List<ns3_AstXmlNode>* _sm_base84, * _sm_base86, * _sm_base158, * _sm_base192, * _sm_base193;
-    Str* _sm_base90, * _sm_base132, * _sm_base149, * _sm_expr9, * _sm_expr201;
+    Str* _sm_base90, * _sm_base132, * _sm_base149, * _sm_expr9, * _sm_expr203;
     Dictionary<Str, ns3_AstXmlNode>* _sm_base111, * _sm_base148, * _sm_base160, * _sm_base169,
-        * _sm_base173, * _sm_base178, * _sm_base237, * _sm_base242;
+        * _sm_base173, * _sm_base178, * _sm_base240, * _sm_base245;
     List<Str>* _sm_base159, * _sm_base168, * _sm_base172, * _sm_base177, * _sm_base188, * _sm_base194,
-        * _sm_base238, * _sm_base243;
-    List<ns3_AstNodeAttribute>* _sm_base299;
+        * _sm_base241, * _sm_base246;
+    List<ns3_AstNodeAttribute>* _sm_base302;
     Bool hasDst, member, staticCall, _sm_expr3, _sm_expr4, receiverCall, _sm_expr35, recvIsValue,
-        targetIsCallee, haveAll, _sm_expr222, _sm_expr237, _sm_expr249, _sm_expr277;
+        targetIsCallee, haveAll, _sm_expr224, _sm_expr239, _sm_expr253, _sm_expr282;
     Int returnType, recvSlot, field, _sm_expr20, _sm_expr28, instance, _sm_field_2, _sm_expr36,
         _sm_expr37, calleeSlot, targetAt, packFrom, p, _sm_expr86, plain, paramOffset, at, _sm_expr109,
-        explicitNeeded, t, g2, _sm_expr131, needed, m, k, missingCount, surfaceSlot, i, _sm_expr199,
-        _sm_at_2, _sm_expr223, slot, placePos, _sm_expr229, _sm_slot_2, _sm_expr236, _sm_expr238,
-        _sm_expr247, _sm_expr250, _sm_k_2, _sm_expr260, _sm_expr269, _sm_expr275, _sm_expr278;
+        explicitNeeded, t, g2, _sm_expr131, needed, m, k, missingCount, surfaceSlot, i, _sm_expr201,
+        _sm_at_2, _sm_expr225, slot, placePos, _sm_expr231, _sm_slot_2, _sm_expr238, _sm_expr240,
+        _sm_expr241, _sm_expr242, _sm_expr251, _sm_expr254, _sm_expr255, _sm_k_2, _sm_expr265, _sm_expr274,
+        _sm_expr280, _sm_expr284;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     List<ns3_AstXmlNode> argNodes, typeArgs, paramNodes, _sm_expr99, _sm_typeArgs_2, _sm_argTypes_2,
         _sm_expr147;
     ns11_IlClosure* closure, * held;
     Span<ns11_IlClosure> _sm_expr14;
     Span_iter_yieldable<ns11_IlClosure> _sm_for1;
-    List<Int> _sm_expr21, _sm_expr38, _sm_expr61, packing, args, argTypes, _sm_expr170, fullTypes,
+    List<Int> _sm_expr21, _sm_expr38, _sm_expr61, packing, args, argTypes, _sm_expr172, fullTypes,
         operands;
     Span<Char> _sm_expr48;
     ns18_SemFnFact* fact;
     Span<ns3_AstXmlNode> _sm_expr100, _sm_expr125;
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for2;
-    List<ns3_AstNodeAttribute> _sm_expr102, _sm_expr254;
-    Array<ns3_AstXmlNode> _sm_expr103, _sm_expr255;
+    List<ns3_AstNodeAttribute> _sm_expr102, _sm_expr259;
+    Array<ns3_AstXmlNode> _sm_expr103, _sm_expr260;
     List<Str> genericParams;
     Dictionary<Str, ns3_AstXmlNode> genericBindings, deducible;
     Span_iterValues_yieldable<ns3_AstXmlNode> _sm_for3;
     Span<Str> _sm_span76, _sm_span75, _sm_span74, _sm_span79;
     ns11_IlCallSurface surface;
     Span<Int> _sm_span82, _sm_span77, _sm_span78, _sm_span80, _sm_span81, _sm_span83;
-    ns3_AstNodeAttribute _sm_expr256;
+    ns3_AstNodeAttribute _sm_expr261;
     callee = ns2_xmlChildPtr(e, ns3_AstNodeKind::Callee);
     hasDst = dst >= 0;
     returnType = -1;
@@ -46818,7 +46869,7 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     L33:;
     captureType = *found;
     L34:;
-    typeText = __sm_stringTable[1519];
+    typeText = __sm_stringTable[1520];
     _sm_expr4 = ns2_xmlIsEmpty(&captureType);
     _sm_expr35 = !_sm_expr4;
     if (_sm_expr35) goto L35;
@@ -46919,7 +46970,8 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     return;
     L52:;
     ns2_xmlEmptyNode(&target);
-    targetPackage = __sm_stringTable[1540];
+    targetPackage = __sm_stringTable[1541];
+    targetAt = -1;
     if (staticCall) goto L67;
     _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(callName))), simse_spanOfStr(simse_addressOf(calleeName)));
     if (_sm_expr4) goto L61;
@@ -46970,7 +47022,7 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     _sm_base86 = &argNodes;
     ns11_ilConfusingLambdaOverload(&ambiguity, self, callee, receiverCall, _sm_base86);
     _sm_expr48 = simse_spanOfStr(&ambiguity);
-    _sm_expr4 = (!equals(simse_addressOf(_sm_expr48), __sm_stringTable[1540]));
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr48), __sm_stringTable[1541]));
     if (_sm_expr4) goto L74;
     goto L75;
     L74:;
@@ -47371,7 +47423,7 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     explicitNeeded = needed;
     goto L175;
     L171:;
-    missing = __sm_stringTable[1540];
+    missing = __sm_stringTable[1541];
     missingCount = 0;
     m = 0;
     _sm_span74 = simse_spanOf(&genericParams);
@@ -47387,7 +47439,7 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     L178:;
     missingCount = missingCount + 1;
     _sm_expr48 = simse_spanOfStr(&missing);
-    _sm_expr4 = (!equals(simse_addressOf(_sm_expr48), __sm_stringTable[1540]));
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr48), __sm_stringTable[1541]));
     if (_sm_expr4) goto L180;
     goto L181;
     L180:;
@@ -47414,7 +47466,7 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     goto L176;
     L177:;
     what = __sm_stringTable[648];
-    them = __sm_stringTable[1485];
+    them = __sm_stringTable[1486];
     _sm_expr4 = missingCount > 1;
     if (_sm_expr4) goto L182;
     goto L183;
@@ -47457,392 +47509,411 @@ void ns11_call(ns11_IlExtractor* self, Int dst, ns3_AstXmlNode* e) {
     surfaceSlot = recvSlot;
     L185:;
     ns11_callSurface(&surface, self, lhs, surfaceSlot, calleeName, staticCall);
-    writesMask = __sm_stringTable[1540];
+    ns2_xmlEmptyNode(&spellingType);
     if (receiverCall) goto L186;
-    goto L189;
+    goto L191;
     L186:;
-    _sm_expr170 = List<Int>();
-    _sm_base208 = simse_addressOf(self->out);
-    ns11_ilWritesOf(&writesMask, &calleeName, &_sm_expr170, _sm_base208, &target);
     _sm_expr4 = recvSlot >= 0;
-    if (_sm_expr4) goto L191;
-    goto L189;
-    L191:;
-    instance = simse_lenOf(argNodes);
-    _sm_expr4 = instance == 1;
-    if (_sm_expr4) goto L190;
-    goto L189;
-    L190:;
-    ns11_exprType(&_sm_expr174, self, lhs);
-    ns2_xmlKind(&_sm_expr1, &_sm_expr174);
-    _sm_expr2 = ns3_AstNodeCategory::TypeYield;
-    _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L188;
-    ns11_ilVarType(&_sm_expr178, _sm_base208, recvSlot);
-    ns18_semPointee(&_sm_expr179, &_sm_expr178);
-    ns2_xmlKind(&_sm_expr1, &_sm_expr179);
-    _sm_expr2 = ns3_AstNodeCategory::TypeYield;
-    _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L188;
-    _sm_expr4 = ns2_xmlIsEmpty(simse_addressOf((simse_addressOf(self->fn))->selfDecl));
-    if (_sm_expr4) goto L189;
-    ns2_xmlKind(&_sm_expr1, lhs);
-    _sm_expr2 = ns3_AstNodeCategory::ExprName;
-    _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L194;
-    goto L189;
-    L194:;
-    _sm_expr9 = ns2_xmlAttr(lhs, ns3_AstNodeAttributeKind::Name);
-    _sm_base219 = *(_sm_expr9);
-    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base219))), __sm_stringTable[1349]);
     if (_sm_expr4) goto L188;
     goto L189;
     L188:;
-    writesMask = __sm_stringTable[1513];
+    ns11_ilVarType(&spellingType, simse_addressOf(self->out), recvSlot);
     L189:;
-    placesMask = __sm_stringTable[1540];
-    i = 0;
+    _sm_expr4 = ns2_xmlIsEmpty(&spellingType);
+    if (_sm_expr4) goto L190;
+    goto L191;
+    L190:;
+    ns11_exprType(&spellingType, self, lhs);
+    L191:;
+    writesMask = __sm_stringTable[1541];
+    if (receiverCall) goto L192;
+    goto L195;
+    L192:;
+    _sm_expr172 = List<Int>();
+    _sm_base211 = simse_addressOf(self->out);
+    ns11_ilWritesOf(&writesMask, &calleeName, &_sm_expr172, _sm_base211, &target);
+    _sm_expr4 = recvSlot >= 0;
+    if (_sm_expr4) goto L197;
+    goto L195;
+    L197:;
+    instance = simse_lenOf(argNodes);
+    _sm_expr4 = instance == 1;
+    if (_sm_expr4) goto L196;
+    goto L195;
     L196:;
+    ns11_exprType(&_sm_expr176, self, lhs);
+    ns2_xmlKind(&_sm_expr1, &_sm_expr176);
+    _sm_expr2 = ns3_AstNodeCategory::TypeYield;
+    _sm_expr4 = _sm_expr1 == _sm_expr2;
+    if (_sm_expr4) goto L194;
+    ns11_ilVarType(&_sm_expr180, _sm_base211, recvSlot);
+    ns18_semPointee(&_sm_expr181, &_sm_expr180);
+    ns2_xmlKind(&_sm_expr1, &_sm_expr181);
+    _sm_expr2 = ns3_AstNodeCategory::TypeYield;
+    _sm_expr4 = _sm_expr1 == _sm_expr2;
+    if (_sm_expr4) goto L194;
+    _sm_expr4 = ns2_xmlIsEmpty(simse_addressOf((simse_addressOf(self->fn))->selfDecl));
+    if (_sm_expr4) goto L195;
+    ns2_xmlKind(&_sm_expr1, lhs);
+    _sm_expr2 = ns3_AstNodeCategory::ExprName;
+    _sm_expr4 = _sm_expr1 == _sm_expr2;
+    if (_sm_expr4) goto L200;
+    goto L195;
+    L200:;
+    _sm_expr9 = ns2_xmlAttr(lhs, ns3_AstNodeAttributeKind::Name);
+    _sm_base222 = *(_sm_expr9);
+    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base222))), __sm_stringTable[1349]);
+    if (_sm_expr4) goto L194;
+    goto L195;
+    L194:;
+    writesMask = __sm_stringTable[1514];
+    L195:;
+    placesMask = __sm_stringTable[1541];
+    i = 0;
+    L202:;
     _sm_expr4 = i < plain;
-    if (!(_sm_expr4)) goto L197;
+    if (!(_sm_expr4)) goto L203;
     ns2_xmlEmptyNode(&param);
     instance = paramOffset + i;
     _sm_expr131 = simse_lenOf(paramNodes);
     _sm_expr4 = instance < _sm_expr131;
-    if (_sm_expr4) goto L198;
-    goto L199;
-    L198:;
+    if (_sm_expr4) goto L204;
+    goto L205;
+    L204:;
     instance = paramOffset + i;
     param = *(ns2_xmlChildPtr(simse_addressOf(paramNodes[instance]), ns3_AstNodeKind::Type));
-    L199:;
+    L205:;
     _sm_argNode_2 = argNodes[i];
     _sm_expr4 = ns2_xmlIsEmpty(&param);
-    if (_sm_expr4) goto L204;
-    goto L206;
-    L204:;
+    if (_sm_expr4) goto L210;
+    goto L212;
+    L210:;
     _sm_expr4 = ns2_xmlIsEmpty(&paramOwner);
-    if (_sm_expr4) goto L203;
-    goto L206;
-    L203:;
+    if (_sm_expr4) goto L209;
+    goto L212;
+    L209:;
     ns2_xmlKind(&_sm_expr1, &_sm_argNode_2);
     _sm_expr2 = ns3_AstNodeCategory::ExprName;
     _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L202;
-    goto L206;
-    L202:;
-    _sm_expr199 = simse_lenOf(argNodes);
-    _sm_expr4 = ns11_ilOverloadsAllTakeValue(self, &calleeName, i, _sm_expr199);
-    if (_sm_expr4) goto L200;
-    goto L206;
-    L200:;
-    _sm_expr201 = ns2_xmlAttr(&_sm_argNode_2, ns3_AstNodeAttributeKind::Name);
-    _sm_at_2 = ns11_varIndex(self, _sm_expr201);
+    if (_sm_expr4) goto L208;
+    goto L212;
+    L208:;
+    _sm_expr201 = simse_lenOf(argNodes);
+    _sm_expr4 = ns11_ilOverloadsAllTakeValue(self, &calleeName, i, _sm_expr201);
+    if (_sm_expr4) goto L206;
+    goto L212;
+    L206:;
+    _sm_expr203 = ns2_xmlAttr(&_sm_argNode_2, ns3_AstNodeAttributeKind::Name);
+    _sm_at_2 = ns11_varIndex(self, _sm_expr203);
     _sm_expr4 = _sm_at_2 >= 0;
-    if (_sm_expr4) goto L207;
-    goto L206;
-    L207:;
-    ns11_ilVarType(&_sm_expr203, simse_addressOf(self->out), _sm_at_2);
-    ns2_xmlKind(&_sm_expr1, &_sm_expr203);
+    if (_sm_expr4) goto L213;
+    goto L212;
+    L213:;
+    ns11_ilVarType(&_sm_expr205, simse_addressOf(self->out), _sm_at_2);
+    ns2_xmlKind(&_sm_expr1, &_sm_expr205);
     _sm_expr2 = ns3_AstNodeCategory::TypePointer;
     _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L205;
-    goto L206;
-    L205:;
-    _sm_base232 = &_sm_argNode_2;
-    ns11_ilDerefNode(&_sm_argNode_2, _sm_base232);
-    L206:;
+    if (_sm_expr4) goto L211;
+    goto L212;
+    L211:;
+    _sm_base235 = &_sm_argNode_2;
+    ns11_ilDerefNode(&_sm_argNode_2, _sm_base235);
+    L212:;
     ns2_xmlKind(&_sm_expr1, simse_addressOf(argNodes[i]));
     _sm_expr2 = ns3_AstNodeCategory::ExprLambda;
     _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L211;
-    goto L213;
-    L211:;
-    instance = simse_lenOf(genericParams);
-    _sm_expr4 = instance > 0;
-    if (_sm_expr4) goto L210;
-    goto L213;
-    L210:;
-    _sm_expr4 = ns2_xmlIsEmpty(&param);
-    if (_sm_expr4) goto L213;
-    _sm_base236 = &param;
-    _sm_base237 = &genericBindings;
-    _sm_base238 = &genericParams;
-    ns18_semSubstitute(&mapped, _sm_base236, _sm_base237, _sm_base238);
-    _sm_expr4 = ns2_xmlIsEmpty(&mapped);
-    _sm_expr35 = !_sm_expr4;
-    if (_sm_expr35) goto L212;
-    goto L213;
-    L212:;
-    param = mapped;
-    L213:;
-    paramType = param;
-    _sm_expr4 = ns2_xmlIsEmpty(&param);
-    if (_sm_expr4) goto L219;
+    if (_sm_expr4) goto L217;
+    goto L219;
+    L217:;
     instance = simse_lenOf(genericParams);
     _sm_expr4 = instance > 0;
     if (_sm_expr4) goto L216;
     goto L219;
     L216:;
-    instance = simse_dict_size(genericBindings);
-    _sm_expr4 = instance > 0;
-    if (_sm_expr4) goto L214;
-    goto L219;
-    L214:;
-    _sm_base241 = &param;
-    _sm_base242 = &genericBindings;
-    _sm_base243 = &genericParams;
-    ns18_semSubstitute(&_sm_mapped_2, _sm_base241, _sm_base242, _sm_base243);
-    _sm_expr4 = ns2_xmlIsEmpty(&_sm_mapped_2);
+    _sm_expr4 = ns2_xmlIsEmpty(&param);
+    if (_sm_expr4) goto L219;
+    _sm_base239 = &param;
+    _sm_base240 = &genericBindings;
+    _sm_base241 = &genericParams;
+    ns18_semSubstitute(&mapped, _sm_base239, _sm_base240, _sm_base241);
+    _sm_expr4 = ns2_xmlIsEmpty(&mapped);
     _sm_expr35 = !_sm_expr4;
     if (_sm_expr35) goto L218;
     goto L219;
     L218:;
-    paramType = _sm_mapped_2;
+    param = mapped;
     L219:;
-    _sm_expr222 = receiverCall;
-    if (!(_sm_expr222)) goto _sm_sc2;
-    _sm_expr223 = i + 1;
-    _sm_expr4 = ns11_ilWritesHas(&writesMask, _sm_expr223);
-    _sm_expr222 = _sm_expr4;
-    _sm_sc2:;
-    _sm_base246 = &paramOwner;
-    _sm_base247 = &paramType;
-    _sm_base248 = &_sm_argNode_2;
-    slot = ns11_convertArgument(self, _sm_base246, _sm_base247, _sm_base248, _sm_expr222);
-    _sm_expr4 = self->lastArgWasPlace;
-    if (_sm_expr4) goto L220;
-    goto L221;
-    L220:;
-    placePos = i;
-    if (receiverCall) goto L222;
-    goto L223;
+    paramType = param;
+    _sm_expr4 = ns2_xmlIsEmpty(&param);
+    if (_sm_expr4) goto L225;
+    instance = simse_lenOf(genericParams);
+    _sm_expr4 = instance > 0;
+    if (_sm_expr4) goto L222;
+    goto L225;
     L222:;
-    placePos = i + 1;
-    L223:;
-    _sm_expr4 = isEmpty(simse_addressOf(placesMask));
+    instance = simse_dict_size(genericBindings);
+    _sm_expr4 = instance > 0;
+    if (_sm_expr4) goto L220;
+    goto L225;
+    L220:;
+    _sm_base244 = &param;
+    _sm_base245 = &genericBindings;
+    _sm_base246 = &genericParams;
+    ns18_semSubstitute(&_sm_mapped_2, _sm_base244, _sm_base245, _sm_base246);
+    _sm_expr4 = ns2_xmlIsEmpty(&_sm_mapped_2);
     _sm_expr35 = !_sm_expr4;
     if (_sm_expr35) goto L224;
     goto L225;
     L224:;
+    paramType = _sm_mapped_2;
+    L225:;
+    _sm_expr224 = receiverCall;
+    if (!(_sm_expr224)) goto _sm_sc2;
+    _sm_expr225 = i + 1;
+    _sm_expr4 = ns11_ilWritesHas(&writesMask, _sm_expr225);
+    _sm_expr224 = _sm_expr4;
+    _sm_sc2:;
+    _sm_base249 = &paramOwner;
+    _sm_base250 = &paramType;
+    _sm_base251 = &_sm_argNode_2;
+    slot = ns11_convertArgument(self, _sm_base249, _sm_base250, _sm_base251, _sm_expr224);
+    _sm_expr4 = self->lastArgWasPlace;
+    if (_sm_expr4) goto L226;
+    goto L227;
+    L226:;
+    placePos = i;
+    if (receiverCall) goto L228;
+    goto L229;
+    L228:;
+    placePos = i + 1;
+    L229:;
+    _sm_expr4 = isEmpty(simse_addressOf(placesMask));
+    _sm_expr35 = !_sm_expr4;
+    if (_sm_expr35) goto L230;
+    goto L231;
+    L230:;
     __sm_catAt = placesMask.size();
     placesMask.resize(__sm_catAt + 1);
     __sm_catP = simse_str_data(&placesMask) + __sm_catAt;
     *__sm_catP = (char) (',');
-    L225:;
+    L231:;
     ns11_ilIntText(&_sm_expr16, placePos);
     __sm_catAt = placesMask.size();
     placesMask.resize(__sm_catAt + _sm_expr16.size());
     __sm_catP = simse_str_data(&placesMask) + __sm_catAt;
     std::memcpy(__sm_catP, _sm_expr16.data(), _sm_expr16.size());
-    L221:;
-    _sm_base249 = simse_addressOf(argNodes[i]);
-    ns11_ilTypeElementFill(self, callee, _sm_base249, slot);
+    L227:;
+    _sm_base252 = simse_addressOf(argNodes[i]);
+    ns11_ilTypeElementFill(self, callee, _sm_base252, slot);
     simse_list_append(args, slot);
-    _sm_expr229 = ns11_operandType(self, slot, simse_addressOf(argNodes[i]));
-    simse_list_append(argTypes, _sm_expr229);
+    _sm_expr231 = ns11_operandType(self, slot, simse_addressOf(argNodes[i]));
+    simse_list_append(argTypes, _sm_expr231);
     i = i + 1;
-    goto L196;
-    L197:;
+    goto L202;
+    L203:;
     _sm_expr4 = packFrom >= 0;
-    if (_sm_expr4) goto L228;
-    goto L227;
-    L228:;
+    if (_sm_expr4) goto L234;
+    goto L233;
+    L234:;
     _sm_expr4 = ns2_xmlIsEmpty(&target);
-    if (_sm_expr4) goto L227;
+    if (_sm_expr4) goto L233;
     _sm_slot_2 = ns11_packArguments(self, target, argNodes, packFrom);
     simse_list_append(args, _sm_slot_2);
     simse_list_append(argTypes, (simse_addressOf((*(simse_addressOf((simse_addressOf(self->out))->vars)))[_sm_slot_2]))->typeIndex);
-    L227:;
+    L233:;
     fullTypes = List<Int>();
     _sm_expr4 = recvSlot >= 0;
-    if (_sm_expr4) goto L229;
-    goto L230;
-    L229:;
-    simse_list_append(fullTypes, (simse_addressOf((*(simse_addressOf((simse_addressOf(self->out))->vars)))[recvSlot]))->typeIndex);
-    L230:;
-    i = 0;
-    _sm_span82 = simse_spanOf(&argTypes);
-    L231:;
-    instance = simse_lenOf(argTypes);
-    _sm_expr4 = i < instance;
-    if (!(_sm_expr4)) goto L232;
-    simse_list_append(fullTypes, (_sm_span82.ptr[i]));
-    i = i + 1;
-    goto L231;
-    L232:;
-    operands = List<Int>();
-    if (hasDst) goto L233;
-    goto L234;
-    L233:;
-    simse_list_append(operands, dst);
-    L234:;
-    if (receiverCall) goto L235;
+    if (_sm_expr4) goto L235;
     goto L236;
     L235:;
-    _sm_expr4 = isEmpty(simse_addressOf(writesMask));
-    if (_sm_expr4) goto L237;
-    goto L238;
+    simse_list_append(fullTypes, (simse_addressOf((*(simse_addressOf((simse_addressOf(self->out))->vars)))[recvSlot]))->typeIndex);
+    L236:;
+    i = 0;
+    _sm_span82 = simse_spanOf(&argTypes);
     L237:;
-    ns11_ilWritesOf(&writesMask, &calleeName, &fullTypes, simse_addressOf(self->out), &target);
+    instance = simse_lenOf(argTypes);
+    _sm_expr4 = i < instance;
+    if (!(_sm_expr4)) goto L238;
+    simse_list_append(fullTypes, (_sm_span82.ptr[i]));
+    i = i + 1;
+    goto L237;
     L238:;
-    _sm_expr236 = -1;
-    _sm_expr237 = ns11_ilCallGrows(self, &calleeName, &target);
-    _sm_expr238 = ns11_methodIndex(self, &calleeName, ns11_IlMethodKind::Method, _sm_expr236, returnType, &fullTypes, recvIsValue, __sm_stringTable[1540], __sm_stringTable[1540], writesMask, _sm_expr237, placesMask, surface);
-    simse_list_append(operands, _sm_expr238);
+    operands = List<Int>();
+    if (hasDst) goto L239;
+    goto L240;
+    L239:;
+    simse_list_append(operands, dst);
+    L240:;
+    if (receiverCall) goto L241;
+    goto L242;
+    L241:;
+    _sm_expr4 = isEmpty(simse_addressOf(writesMask));
+    if (_sm_expr4) goto L243;
+    goto L244;
+    L243:;
+    ns11_ilWritesOf(&writesMask, &calleeName, &fullTypes, simse_addressOf(self->out), &target);
+    L244:;
+    _sm_expr238 = -1;
+    _sm_expr239 = ns11_ilCallGrows(self, &calleeName, &target);
+    _sm_expr240 = simse_lenOf(args);
+    _sm_expr241 = ns11_spellingTarget(self, calleeName, spellingType, _sm_expr240);
+    _sm_expr242 = ns11_methodIndex(self, &calleeName, ns11_IlMethodKind::Method, _sm_expr238, returnType, &fullTypes, recvIsValue, __sm_stringTable[1541], __sm_stringTable[1541], writesMask, _sm_expr239, placesMask, surface, _sm_expr241);
+    simse_list_append(operands, _sm_expr242);
     simse_list_append(operands, recvSlot);
     i = 0;
     _sm_span77 = simse_spanOf(&args);
-    L239:;
+    L245:;
     instance = simse_lenOf(args);
     _sm_expr4 = i < instance;
-    if (!(_sm_expr4)) goto L240;
+    if (!(_sm_expr4)) goto L246;
     simse_list_append(operands, (_sm_span77.ptr[i]));
     i = i + 1;
-    goto L239;
-    L240:;
-    if (hasDst) goto L243;
     goto L245;
-    L243:;
-    ns11_ilVarTypeNode(&_sm_expr241, simse_addressOf(self->out), dst);
-    _sm_expr4 = ns2_xmlIsEmpty(&_sm_expr241);
-    if (_sm_expr4) goto L241;
-    goto L245;
-    L241:;
+    L246:;
+    if (hasDst) goto L249;
+    goto L251;
+    L249:;
+    ns11_ilVarTypeNode(&_sm_expr245, simse_addressOf(self->out), dst);
+    _sm_expr4 = ns2_xmlIsEmpty(&_sm_expr245);
+    if (_sm_expr4) goto L247;
+    goto L251;
+    L247:;
     ns11_exprType(&callType, self, e);
     _sm_expr4 = ns2_xmlIsEmpty(&callType);
     _sm_expr35 = !_sm_expr4;
-    if (_sm_expr35) goto L244;
-    goto L245;
-    L244:;
-    ns11_setSlotType(self, dst, callType);
-    L245:;
-    ns11_emitCall(self, hasDst, &operands);
-    return;
-    L236:;
-    if (staticCall) goto L246;
-    goto L247;
-    L246:;
-    _sm_expr245 = ns11_baseText(self, lhs);
-    ns11_calleeToType(&_sm_expr246, self, lhs);
-    _sm_expr247 = ns11_typeIndex(self, &_sm_expr245, &_sm_expr246);
-    ns11_ilWritesOf(&_sm_expr248, &calleeName, &argTypes, simse_addressOf(self->out), &target);
-    _sm_expr249 = ns11_ilCallGrows(self, &calleeName, &target);
-    _sm_expr250 = ns11_methodIndex(self, &calleeName, ns11_IlMethodKind::Function, _sm_expr247, returnType, &argTypes, true, __sm_stringTable[1540], __sm_stringTable[1540], _sm_expr248, _sm_expr249, placesMask, surface);
-    simse_list_append(operands, _sm_expr250);
-    i = 0;
-    _sm_span78 = simse_spanOf(&args);
-    L248:;
-    instance = simse_lenOf(args);
-    _sm_expr4 = i < instance;
-    if (!(_sm_expr4)) goto L249;
-    simse_list_append(operands, (_sm_span78.ptr[i]));
-    i = i + 1;
-    goto L248;
-    L249:;
-    ns11_emitCall(self, hasDst, &operands);
-    return;
-    L247:;
-    _sm_expr4 = explicitNeeded >= 0;
-    if (_sm_expr4) goto L250;
+    if (_sm_expr35) goto L250;
     goto L251;
     L250:;
-    _sm_expr254 = List<ns3_AstNodeAttribute>();
-    _sm_expr255 = Array<ns3_AstXmlNode>();
-    explicitType = ns3_AstXmlNode{ns3_AstNodeKind::Type, ns3_AstNodeCategory::TypeGeneric, _sm_expr254, _sm_expr255};
-    _sm_expr256 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, calleeName};
-    _sm_base299 = simse_addressOf(explicitType.attributes);
-    simse_list_append((*_sm_base299), _sm_expr256);
-    _sm_k_2 = 0;
-    _sm_span79 = simse_spanOf(&genericParams);
+    ns11_setSlotType(self, dst, callType);
+    L251:;
+    ns11_emitCall(self, hasDst, &operands);
+    return;
+    L242:;
+    if (staticCall) goto L252;
+    goto L253;
     L252:;
-    _sm_expr4 = _sm_k_2 <= explicitNeeded;
-    if (!(_sm_expr4)) goto L253;
-    _sm_base301 = (_sm_span79.ptr[_sm_k_2]);
-    bound = simse_dict_getPtr(genericBindings, _sm_base301);
-    _sm_expr4 = bound != nullptr;
-    if (_sm_expr4) goto L254;
-    goto L255;
-    L254:;
-    _sm_base303 = *bound;
-    ns18_semReRole(&_sm_expr259, _sm_base303, ns3_AstNodeKind::TypeArg);
-    _sm_base305 = &explicitType;
-    ns2_xmlAddChild(_sm_base305, _sm_expr259);
-    L255:;
-    _sm_k_2 = _sm_k_2 + 1;
-    goto L252;
-    L253:;
-    _sm_expr260 = ns11_typeIndex(self, &calleeName, &explicitType);
-    simse_list_append(operands, _sm_expr260);
+    _sm_expr249 = ns11_baseText(self, lhs);
+    ns11_calleeToType(&_sm_expr250, self, lhs);
+    _sm_expr251 = ns11_typeIndex(self, &_sm_expr249, &_sm_expr250);
+    ns11_ilWritesOf(&_sm_expr252, &calleeName, &argTypes, simse_addressOf(self->out), &target);
+    _sm_expr253 = ns11_ilCallGrows(self, &calleeName, &target);
+    _sm_expr254 = -1;
+    _sm_expr255 = ns11_methodIndex(self, &calleeName, ns11_IlMethodKind::Function, _sm_expr251, returnType, &argTypes, true, __sm_stringTable[1541], __sm_stringTable[1541], _sm_expr252, _sm_expr253, placesMask, surface, _sm_expr254);
+    simse_list_append(operands, _sm_expr255);
     i = 0;
-    _sm_span80 = simse_spanOf(&args);
-    L256:;
+    _sm_span78 = simse_spanOf(&args);
+    L254:;
     instance = simse_lenOf(args);
     _sm_expr4 = i < instance;
-    if (!(_sm_expr4)) goto L257;
-    simse_list_append(operands, (_sm_span80.ptr[i]));
+    if (!(_sm_expr4)) goto L255;
+    simse_list_append(operands, (_sm_span78.ptr[i]));
     i = i + 1;
-    goto L256;
-    L257:;
-    ns11_emit(self, ns11_IlOpKind::CallCtor, &operands);
+    goto L254;
+    L255:;
+    ns11_emitCall(self, hasDst, &operands);
     return;
-    L251:;
-    ns2_xmlKind(&_sm_expr1, callee);
-    _sm_expr2 = ns3_AstNodeCategory::ExprGenericName;
-    _sm_expr4 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr4) goto L258;
-    goto L259;
+    L253:;
+    _sm_expr4 = explicitNeeded >= 0;
+    if (_sm_expr4) goto L256;
+    goto L257;
+    L256:;
+    _sm_expr259 = List<ns3_AstNodeAttribute>();
+    _sm_expr260 = Array<ns3_AstXmlNode>();
+    explicitType = ns3_AstXmlNode{ns3_AstNodeKind::Type, ns3_AstNodeCategory::TypeGeneric, _sm_expr259, _sm_expr260};
+    _sm_expr261 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, calleeName};
+    _sm_base302 = simse_addressOf(explicitType.attributes);
+    simse_list_append((*_sm_base302), _sm_expr261);
+    _sm_k_2 = 0;
+    _sm_span79 = simse_spanOf(&genericParams);
     L258:;
-    _sm_expr4 = !hasDst;
+    _sm_expr4 = _sm_k_2 <= explicitNeeded;
+    if (!(_sm_expr4)) goto L259;
+    _sm_base304 = (_sm_span79.ptr[_sm_k_2]);
+    bound = simse_dict_getPtr(genericBindings, _sm_base304);
+    _sm_expr4 = bound != nullptr;
     if (_sm_expr4) goto L260;
     goto L261;
     L260:;
-    _sm_base313 = __sm_stringTable[263];
-    ns11_unsupported(self, &_sm_base313);
-    return;
+    _sm_base306 = *bound;
+    ns18_semReRole(&_sm_expr264, _sm_base306, ns3_AstNodeKind::TypeArg);
+    _sm_base308 = &explicitType;
+    ns2_xmlAddChild(_sm_base308, _sm_expr264);
     L261:;
-    _sm_expr267 = ns11_baseText(self, callee);
-    ns11_calleeToType(&_sm_expr268, self, callee);
-    _sm_expr269 = ns11_typeIndex(self, &_sm_expr267, &_sm_expr268);
-    simse_list_append(operands, _sm_expr269);
+    _sm_k_2 = _sm_k_2 + 1;
+    goto L258;
+    L259:;
+    _sm_expr265 = ns11_typeIndex(self, &calleeName, &explicitType);
+    simse_list_append(operands, _sm_expr265);
     i = 0;
-    _sm_span81 = simse_spanOf(&args);
+    _sm_span80 = simse_spanOf(&args);
     L262:;
     instance = simse_lenOf(args);
     _sm_expr4 = i < instance;
     if (!(_sm_expr4)) goto L263;
-    simse_list_append(operands, (_sm_span81.ptr[i]));
+    simse_list_append(operands, (_sm_span80.ptr[i]));
     i = i + 1;
     goto L262;
     L263:;
     ns11_emit(self, ns11_IlOpKind::CallCtor, &operands);
     return;
-    L259:;
-    nativeSymbol = __sm_stringTable[1540];
-    _sm_expr4 = ns2_xmlIsEmpty(&target);
-    if (_sm_expr4) goto L265;
-    _sm_expr9 = ns2_xmlAttr(&target, ns3_AstNodeAttributeKind::IsNative);
-    _sm_base323 = *(_sm_expr9);
-    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base323))), __sm_stringTable[1350]);
+    L257:;
+    ns2_xmlKind(&_sm_expr1, callee);
+    _sm_expr2 = ns3_AstNodeCategory::ExprGenericName;
+    _sm_expr4 = _sm_expr1 == _sm_expr2;
     if (_sm_expr4) goto L264;
     goto L265;
     L264:;
-    ns11_ilNativeSymbolOf(&nativeSymbol, self, &target);
-    L265:;
-    _sm_expr275 = -1;
-    ns11_ilWritesOf(&_sm_expr276, &callName, &argTypes, simse_addressOf(self->out), &target);
-    _sm_expr277 = ns11_ilCallGrows(self, &callName, &target);
-    _sm_expr278 = ns11_methodIndex(self, &callName, ns11_IlMethodKind::Function, _sm_expr275, returnType, &argTypes, true, targetPackage, nativeSymbol, _sm_expr276, _sm_expr277, placesMask, surface);
-    simse_list_append(operands, _sm_expr278);
-    i = 0;
-    _sm_span83 = simse_spanOf(&args);
+    _sm_expr4 = !hasDst;
+    if (_sm_expr4) goto L266;
+    goto L267;
+    L266:;
+    _sm_base316 = __sm_stringTable[263];
+    ns11_unsupported(self, &_sm_base316);
+    return;
     L267:;
+    _sm_expr272 = ns11_baseText(self, callee);
+    ns11_calleeToType(&_sm_expr273, self, callee);
+    _sm_expr274 = ns11_typeIndex(self, &_sm_expr272, &_sm_expr273);
+    simse_list_append(operands, _sm_expr274);
+    i = 0;
+    _sm_span81 = simse_spanOf(&args);
+    L268:;
     instance = simse_lenOf(args);
     _sm_expr4 = i < instance;
-    if (!(_sm_expr4)) goto L268;
+    if (!(_sm_expr4)) goto L269;
+    simse_list_append(operands, (_sm_span81.ptr[i]));
+    i = i + 1;
+    goto L268;
+    L269:;
+    ns11_emit(self, ns11_IlOpKind::CallCtor, &operands);
+    return;
+    L265:;
+    nativeSymbol = __sm_stringTable[1541];
+    _sm_expr4 = ns2_xmlIsEmpty(&target);
+    if (_sm_expr4) goto L271;
+    _sm_expr9 = ns2_xmlAttr(&target, ns3_AstNodeAttributeKind::IsNative);
+    _sm_base326 = *(_sm_expr9);
+    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base326))), __sm_stringTable[1350]);
+    if (_sm_expr4) goto L270;
+    goto L271;
+    L270:;
+    ns11_ilNativeSymbolOf(&nativeSymbol, self, &target);
+    L271:;
+    _sm_expr280 = -1;
+    ns11_ilWritesOf(&_sm_expr281, &callName, &argTypes, simse_addressOf(self->out), &target);
+    _sm_expr282 = ns11_ilCallGrows(self, &callName, &target);
+    _sm_expr284 = ns11_methodIndex(self, &callName, ns11_IlMethodKind::Function, _sm_expr280, returnType, &argTypes, true, targetPackage, nativeSymbol, _sm_expr281, _sm_expr282, placesMask, surface, _sm_expr280);
+    simse_list_append(operands, _sm_expr284);
+    i = 0;
+    _sm_span83 = simse_spanOf(&args);
+    L273:;
+    instance = simse_lenOf(args);
+    _sm_expr4 = i < instance;
+    if (!(_sm_expr4)) goto L274;
     simse_list_append(operands, (_sm_span83.ptr[i]));
     i = i + 1;
-    goto L267;
-    L268:;
+    goto L273;
+    L274:;
     ns11_emitCall(self, hasDst, &operands);
 }
 // src/linear/LinearFormCall.kt
@@ -48164,7 +48235,7 @@ void ns11_ilConfusingLambdaOverload(Str* _sm_out, ns11_IlExtractor* self, ns3_As
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     name = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
@@ -48175,7 +48246,7 @@ void ns11_ilConfusingLambdaOverload(Str* _sm_out, ns11_IlExtractor* self, ns3_As
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr4 = simse_spanOf(named);
@@ -48286,7 +48357,7 @@ void ns11_ilConfusingLambdaOverload(Str* _sm_out, ns11_IlExtractor* self, ns3_As
     *_sm_out = _sm_expr31;
     return;
     L32:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/linear/LinearFormCall.kt
@@ -48454,7 +48525,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     Span_iter_yieldable<ns11_IlVar> _sm_for15, _sm_for17, _sm_for18;
     ns11_IlVarKind _sm_expr124, _sm_expr125;
     stamped = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::SmClosure));
-    symbol = __sm_stringTable[1540];
+    symbol = __sm_stringTable[1541];
     _sm_expr1 = isEmpty(simse_addressOf(stamped));
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -48800,7 +48871,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     _sm_base103 = &innerBody;
     ns11_lambdaReturnOf(&returnType, self, _sm_base100, _sm_base101, _sm_base102, _sm_base103);
     L70:;
-    contractError = __sm_stringTable[1540];
+    contractError = __sm_stringTable[1541];
     _sm_expr1 = ns2_xmlIsEmpty(&callable);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L71;
@@ -48834,7 +48905,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     ns11_ilTypeText(&ownText, _sm_base112);
     _sm_base113 = &wanted;
     ns11_ilTypeText(&wantedText, _sm_base113);
-    nameText = __sm_stringTable[1540];
+    nameText = __sm_stringTable[1541];
     _sm_expr11 = simse_lenOf(paramNames);
     _sm_expr1 = _sm_at_3 < _sm_expr11;
     if (_sm_expr1) goto L79;
@@ -48910,7 +48981,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     _sm_expr116 = ns2_xmlColumn(e);
     _sm_expr117 = simse_lenOf((*(simse_addressOf(self->unit->lambdas))));
     _sm_base132 = (simse_addressOf(self->fn))->typeParams;
-    closure = ns11_IlClosure{symbol, __sm_stringTable[1540], captured, _sm_expr112, _sm_expr113, _sm_expr114, returnType, _sm_base132, _sm_expr115, _sm_expr116, _sm_expr117, contractError};
+    closure = ns11_IlClosure{symbol, __sm_stringTable[1541], captured, _sm_expr112, _sm_expr113, _sm_expr114, returnType, _sm_base132, _sm_expr115, _sm_expr116, _sm_expr117, contractError};
     _sm_expr118 = simse_spanOf(&captured);
     _sm_for14 = iterValues(simse_addressOf(_sm_expr118));
     Str _sm_capturedName_2;
@@ -48994,7 +49065,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     _sm_expr54 = simse_spanOfStr(_sm_base154);
     _sm_expr1 = equals(simse_addressOf(_sm_expr54), __sm_stringTable[1338]);
     if (_sm_expr1) goto L106;
-    typeText = __sm_stringTable[1519];
+    typeText = __sm_stringTable[1520];
     _sm_expr11 = _sm_slot_2->typeIndex;
     _sm_expr1 = _sm_expr11 >= 0;
     if (_sm_expr1) goto L113;
@@ -49031,9 +49102,9 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     _sm_base162 = &returnType;
     ns11_ilTypeText(&retText, _sm_base162);
     L115:;
-    _sm_base165 = __sm_stringTable[1438];
+    _sm_base165 = __sm_stringTable[1439];
     ns2_joinStrs(&joinStrsText, &captured, &_sm_base165);
-    _sm_base168 = __sm_stringTable[1438];
+    _sm_base168 = __sm_stringTable[1439];
     ns2_joinStrs(&paramsText, &paramTexts, &_sm_base168);
     _sm_base169.resize(9 + joinStrsText.size() + paramsText.size() + retText.size());
     __sm_catP = simse_str_data(&_sm_base169);
@@ -49062,7 +49133,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     if (_sm_expr1) goto L118;
     goto L116;
     L118:;
-    slotTypeText = __sm_stringTable[1519];
+    slotTypeText = __sm_stringTable[1520];
     _sm_expr11 = _sm_slot_3->typeIndex;
     _sm_expr1 = _sm_expr11 >= 0;
     if (_sm_expr1) goto L122;
@@ -49090,7 +49161,7 @@ Int ns11_lambdaOf(ns11_IlExtractor* self, ns3_AstXmlNode* e, Int dst, ns3_AstXml
     simse_list_append(bodyParams, _sm_expr161);
     goto L116;
     L117:;
-    _sm_base182 = __sm_stringTable[1438];
+    _sm_base182 = __sm_stringTable[1439];
     ns2_joinStrs(&bodyParamsText, &bodyParams, &_sm_base182);
     _sm_base183.resize(6 + bodyParamsText.size() + retText.size());
     __sm_catP = simse_str_data(&_sm_base183);
@@ -49752,7 +49823,7 @@ void ns11_literalTypeText(Str* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode* 
     *_sm_out = __sm_stringTable[1282];
     return;
     L14:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/linear/LinearFormExpr.kt
@@ -49771,7 +49842,7 @@ Int ns11_operandType(ns11_IlExtractor* self, Int slot, ns3_AstXmlNode* expr) {
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    _sm_base5 = __sm_stringTable[1519];
+    _sm_base5 = __sm_stringTable[1520];
     _sm_expr2 = ns11_typeIndexText(self, &_sm_base5);
     return _sm_expr2;
     L4:;
@@ -49998,11 +50069,11 @@ Int ns11_callTarget(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNo
     ns18_semClassTypeName(&patternName, simse_addressOf(_sm_base26->facts->types), &pattern);
     ns18_semClassTypeName(&recvName, simse_addressOf(_sm_base26->facts->types), &recv);
     _sm_expr26 = simse_spanOfStr(&patternName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     _sm_expr25 = _sm_expr2;
     if (!(_sm_expr25)) goto _sm_sc3;
     _sm_expr26 = simse_spanOfStr(&recvName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr26), __sm_stringTable[1541]));
     _sm_expr25 = _sm_expr2;
     if (!(_sm_expr25)) goto _sm_sc3;
     _sm_expr2 = ns18_semDerivesFromName(simse_addressOf(_sm_base26->facts->types), &recvName, &patternName);
@@ -50234,7 +50305,7 @@ Int ns11_callTarget(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNo
     std::memcpy(__sm_catP, "ct disamb m=", 12);
     __sm_catP = __sm_catP + 12;
     std::memcpy(__sm_catP, mText.data(), mText.size());
-    ns3_diagTrace(__sm_stringTable[1482], _sm_expr81);
+    ns3_diagTrace(__sm_stringTable[1483], _sm_expr81);
     goto L41;
     L42:;
     _sm_expr2 = matchedCount == 1;
@@ -50252,6 +50323,98 @@ Int ns11_callTarget(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNo
     L67:;
     return pack;
     L68:;
+    _sm_expr3 = -1;
+    return _sm_expr3;
+}
+// src/linear/LinearFormExpr.kt
+Int ns11_spellingTarget(ns11_IlExtractor* self, Str name, ns3_AstXmlNode slotType, Int argCount) {
+    ns11_IlFunction* _sm_base1, * _sm_base17;
+    ns3_AstXmlNode* _sm_base8, * _sm_base19, * _sm_base20, * _sm_base26, * _sm_base27;
+    Dictionary<Str, ns3_AstXmlNode>* _sm_base9, * _sm_base22;
+    List<Str>* _sm_base28;
+    ns18_SemFacts* _sm_expr1;
+    Bool _sm_expr2, matches;
+    Int _sm_expr3;
+    List<Int>* named;
+    ns3_AstXmlNode _sm_expr6, recv, pattern;
+    Span<Int> _sm_expr9;
+    Span_iterValues_yieldable<Int> _sm_for7;
+    ns18_SemFnFact* fact;
+    ns3_AstNodeCategory _sm_expr15, _sm_expr16;
+    Str* _sm_expr21, * _sm_expr22;
+    _sm_base1 = simse_addressOf(self->fn);
+    _sm_expr1 = _sm_base1->facts;
+    _sm_expr2 = _sm_expr1 == nullptr;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr3 = -1;
+    return _sm_expr3;
+    L2:;
+    named = simse_dict_getPtr((*(simse_addressOf(_sm_base1->facts->functionsByName))), name);
+    _sm_expr2 = named == nullptr;
+    if (_sm_expr2) goto L3;
+    goto L4;
+    L3:;
+    _sm_expr3 = -1;
+    return _sm_expr3;
+    L4:;
+    ns18_semPointee(&_sm_expr6, &slotType);
+    _sm_base8 = &_sm_expr6;
+    _sm_base9 = simse_addressOf(_sm_base1->facts->types);
+    ns18_semResolveTypeAlias(&recv, _sm_base8, _sm_base9);
+    _sm_expr2 = ns2_xmlIsEmpty(&recv);
+    if (_sm_expr2) goto L5;
+    goto L6;
+    L5:;
+    _sm_expr3 = -1;
+    return _sm_expr3;
+    L6:;
+    _sm_expr9 = simse_spanOf(named);
+    _sm_for7 = iterValues(simse_addressOf(_sm_expr9));
+    Int index;
+    L7:;
+    _sm_expr2 = tryAdvance(&_sm_for7, &index);
+    if (!(_sm_expr2)) goto L8;
+    _sm_base17 = simse_addressOf(self->fn);
+    fact = simse_addressOf((*(simse_addressOf(_sm_base17->facts->functions)))[index]);
+    _sm_expr2 = fact->isNative;
+    if (_sm_expr2) goto L7;
+    _sm_base19 = simse_addressOf(fact->receiver);
+    _sm_expr2 = ns2_xmlIsEmpty(_sm_base19);
+    if (_sm_expr2) goto L7;
+    _sm_expr3 = fact->paramCount;
+    _sm_expr2 = _sm_expr3 != argCount;
+    if (_sm_expr2) goto L7;
+    _sm_base20 = _sm_base19;
+    _sm_base22 = simse_addressOf(_sm_base17->facts->types);
+    ns18_semResolveTypeAlias(&pattern, _sm_base20, _sm_base22);
+    _sm_base26 = &pattern;
+    _sm_base27 = &recv;
+    _sm_base28 = simse_addressOf(fact->templateParams);
+    matches = ns18_semUnifyType(_sm_base26, _sm_base27, _sm_base28);
+    if (matches) goto L15;
+    ns2_xmlKind(&_sm_expr15, &pattern);
+    _sm_expr16 = ns3_AstNodeCategory::TypeNamed;
+    _sm_expr2 = _sm_expr15 == _sm_expr16;
+    if (_sm_expr2) goto L16;
+    goto L15;
+    L16:;
+    ns2_xmlKind(&_sm_expr15, &recv);
+    _sm_expr16 = ns3_AstNodeCategory::TypeNamed;
+    _sm_expr2 = _sm_expr15 == _sm_expr16;
+    if (_sm_expr2) goto L14;
+    goto L15;
+    L14:;
+    _sm_expr21 = ns2_xmlAttr(&recv, ns3_AstNodeAttributeKind::Name);
+    _sm_expr22 = ns2_xmlAttr(&pattern, ns3_AstNodeAttributeKind::Name);
+    matches = ns18_semDerivesFromName(simse_addressOf(_sm_base17->facts->types), _sm_expr21, _sm_expr22);
+    L15:;
+    if (matches) goto L18;
+    goto L7;
+    L18:;
+    return index;
+    L8:;
     _sm_expr3 = -1;
     return _sm_expr3;
 }
@@ -50288,7 +50451,7 @@ Bool ns11_isBoxedConstruction(ns11_IlExtractor* self, ns3_AstXmlNode* e) {
     L4:;
     name = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
     _sm_expr8 = simse_spanOfStr(&name);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]);
     if (_sm_expr3) goto L6;
     goto L7;
     L6:;
@@ -50359,7 +50522,7 @@ void ns11_dataClassDecl(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, Str* na
     _sm_expr2 = _sm_expr1 == nullptr;
     if (_sm_expr2) goto L1;
     _sm_expr3 = simse_spanOfStr(name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -50653,7 +50816,7 @@ Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_Ast
     if (_sm_expr10) goto L10;
     goto L11;
     L10:;
-    _sm_base9 = __sm_stringTable[1519];
+    _sm_base9 = __sm_stringTable[1520];
     bound = ns11_freshSlotText(self, &_sm_base9);
     ns11_into(self, bound, operand);
     L11:;
@@ -50669,7 +50832,7 @@ Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_Ast
     if (_sm_expr3) goto L15;
     goto L16;
     L15:;
-    _sm_base11 = __sm_stringTable[1519];
+    _sm_base11 = __sm_stringTable[1520];
     _sm_bound_2 = ns11_freshSlotText(self, &_sm_base11);
     ns11_into(self, _sm_bound_2, operand);
     self->lastArgWasPlace = true;
@@ -50877,11 +51040,11 @@ Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_Ast
     ns18_semClassTypeName(&givenName, simse_addressOf(_sm_base62->facts->types), &given);
     ns18_semClassTypeName(&wantedName, simse_addressOf(_sm_base62->facts->types), &wanted);
     _sm_expr77 = simse_spanOfStr(&givenName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr77), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr77), __sm_stringTable[1541]));
     _sm_expr76 = _sm_expr3;
     if (!(_sm_expr76)) goto _sm_sc4;
     _sm_expr77 = simse_spanOfStr(&wantedName);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr77), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr77), __sm_stringTable[1541]));
     _sm_expr76 = _sm_expr3;
     if (!(_sm_expr76)) goto _sm_sc4;
     _sm_expr3 = ns18_semDerivesFromName(simse_addressOf(_sm_base62->facts->types), &givenName, &wantedName);
@@ -51176,7 +51339,7 @@ Int ns11_labelIndex(ns11_IlExtractor* self, Str* name) {
     return _sm_expr6;
 }
 // src/linear/LinearFormFrame.kt
-Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, Int staticBase, Int returnType, List<Int>* argTypes, Bool recvIsValue, Str packageName, Str symbol, Str writes, Bool grows, Str places, ns11_IlCallSurface surface) {
+Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, Int staticBase, Int returnType, List<Int>* argTypes, Bool recvIsValue, Str packageName, Str symbol, Str writes, Bool grows, Str places, ns11_IlCallSurface surface, Int declAt) {
     Char* __sm_catP;
     Int __sm_catAt;
     Str _sm_base1, _sm_base4, _sm_expr1, _sm_expr2, _sm_expr4, _sm_expr5, key;
@@ -51187,9 +51350,9 @@ Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, 
     Span_iterValues_yieldable<Int> _sm_for1;
     Bool _sm_expr10, _sm_expr15;
     ns11_IlCallSurface _sm_expr17;
-    Int _sm_expr20, _sm_expr23, _sm_expr24, _sm_expr27, _sm_expr28, _sm_expr29;
+    Int _sm_expr20, _sm_expr26, _sm_expr27, _sm_expr30, _sm_expr31, _sm_expr32;
     Int* found;
-    ns11_IlMethod _sm_expr25;
+    ns11_IlMethod _sm_expr28;
     _sm_base1 = *(name);
     _sm_expr1.resize(1 + _sm_base1.size());
     __sm_catP = simse_str_data(&_sm_expr1);
@@ -51291,27 +51454,43 @@ Int ns11_methodIndex(ns11_IlExtractor* self, Str* name, ns11_IlMethodKind kind, 
     __sm_catP = __sm_catP + _sm_expr1.size();
     std::memcpy(__sm_catP, _sm_expr2.data(), _sm_expr2.size());
     L8:;
-    _sm_base2 = simse_addressOf(self->methodAt);
-    found = simse_dict_getPtr((*_sm_base2), key);
-    _sm_expr10 = found != nullptr;
+    _sm_expr10 = declAt >= 0;
     if (_sm_expr10) goto L9;
     goto L10;
     L9:;
-    _sm_expr23 = *found;
-    return _sm_expr23;
+    _sm_expr1.resize(3 + key.size());
+    __sm_catP = simse_str_data(&_sm_expr1);
+    std::memcpy(__sm_catP, key.data(), key.size());
+    __sm_catP = __sm_catP + key.size();
+    std::memcpy(__sm_catP, "|d:", 3);
+    ns11_ilIntText(&_sm_expr2, declAt);
+    key.resize(_sm_expr1.size() + _sm_expr2.size());
+    __sm_catP = simse_str_data(&key);
+    std::memcpy(__sm_catP, _sm_expr1.data(), _sm_expr1.size());
+    __sm_catP = __sm_catP + _sm_expr1.size();
+    std::memcpy(__sm_catP, _sm_expr2.data(), _sm_expr2.size());
     L10:;
-    _sm_expr24 = simse_lenOf((*argTypes));
+    _sm_base2 = simse_addressOf(self->methodAt);
+    found = simse_dict_getPtr((*_sm_base2), key);
+    _sm_expr10 = found != nullptr;
+    if (_sm_expr10) goto L11;
+    goto L12;
+    L11:;
+    _sm_expr26 = *found;
+    return _sm_expr26;
+    L12:;
+    _sm_expr27 = simse_lenOf((*argTypes));
     _sm_base4 = *(name);
     _sm_base5 = *(argTypes);
-    _sm_expr25 = ns11_IlMethod{_sm_base4, kind, _sm_expr24, staticBase, returnType, _sm_base5, packageName, recvIsValue, symbol, writes, grows, places, surface};
+    _sm_expr28 = ns11_IlMethod{_sm_base4, kind, _sm_expr27, staticBase, returnType, _sm_base5, packageName, recvIsValue, symbol, writes, grows, places, surface, declAt};
     _sm_base6 = simse_addressOf((simse_addressOf(self->out))->methods);
-    simse_list_append((*_sm_base6), _sm_expr25);
-    _sm_expr23 = simse_lenOf((*_sm_base6));
-    _sm_expr27 = _sm_expr23 - 1;
-    simse_dict_insert((*_sm_base2), key, _sm_expr27);
-    _sm_expr28 = simse_lenOf((*_sm_base6));
-    _sm_expr29 = _sm_expr28 - 1;
-    return _sm_expr29;
+    simse_list_append((*_sm_base6), _sm_expr28);
+    _sm_expr26 = simse_lenOf((*_sm_base6));
+    _sm_expr30 = _sm_expr26 - 1;
+    simse_dict_insert((*_sm_base2), key, _sm_expr30);
+    _sm_expr31 = simse_lenOf((*_sm_base6));
+    _sm_expr32 = _sm_expr31 - 1;
+    return _sm_expr32;
 }
 // src/linear/LinearFormFrame.kt
 Bool ns11_hasVar(ns11_IlExtractor* self, Str* name) {
@@ -51530,7 +51709,7 @@ Str ns11_slotTypeText(ns11_IlExtractor* self, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    return __sm_stringTable[1519];
+    return __sm_stringTable[1520];
     L2:;
     ns11_ilTypeText(&_sm_expr2, typeNode);
     return _sm_expr2;
@@ -51557,7 +51736,7 @@ void ns11_unsupported(ns11_IlExtractor* self, Str* what) {
     Str _sm_base2;
     Int _sm_expr1, _sm_expr2;
     List<Int> _sm_expr3;
-    _sm_base2 = __sm_stringTable[1519];
+    _sm_base2 = __sm_stringTable[1520];
     _sm_expr1 = ns11_freshSlotText(self, &_sm_base2);
     _sm_expr2 = ns11_poolIndex(self, what);
     ns11_ilOps2(&_sm_expr3, _sm_expr1, _sm_expr2);
@@ -51751,7 +51930,7 @@ void ns11_buildFrame(ns11_IlExtractor* self) {
     L8:;
     paramType = (*_sm_base28)[_sm_i_2];
     L9:;
-    text = __sm_stringTable[1519];
+    text = __sm_stringTable[1520];
     _sm_expr1 = ns2_xmlIsEmpty(&paramType);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L10;
@@ -51797,7 +51976,7 @@ void ns11_buildFrame(ns11_IlExtractor* self) {
     goto L17;
     L18:;
     if (hasSelf) goto L17;
-    selfText = __sm_stringTable[1519];
+    selfText = __sm_stringTable[1520];
     _sm_expr1 = ns2_xmlIsEmpty(typeNode);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L19;
@@ -51812,7 +51991,7 @@ void ns11_buildFrame(ns11_IlExtractor* self) {
     i = i + 1;
     goto L14;
     L17:;
-    _sm_text_2 = __sm_stringTable[1519];
+    _sm_text_2 = __sm_stringTable[1520];
     _sm_expr1 = ns2_xmlIsEmpty(typeNode);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L21;
@@ -51865,7 +52044,7 @@ void ns11_signatureText(Str* _sm_out, ns11_IlExtractor* self) {
     simse_list_append(params, _sm_expr7);
     goto L1;
     L2:;
-    retText = __sm_stringTable[1519];
+    retText = __sm_stringTable[1520];
     _sm_base13 = simse_addressOf((simse_addressOf(self->fn))->decl);
     _sm_expr2 = ns2_xmlIsEmpty(_sm_base13);
     _sm_expr9 = !_sm_expr2;
@@ -51880,7 +52059,7 @@ void ns11_signatureText(Str* _sm_out, ns11_IlExtractor* self) {
     L7:;
     ns11_ilTypeText(&retText, declared);
     L8:;
-    _sm_base21 = __sm_stringTable[1438];
+    _sm_base21 = __sm_stringTable[1439];
     ns2_joinStrs(&joinStrsText, &params, &_sm_base21);
     _sm_expr12.resize(6 + joinStrsText.size() + retText.size());
     __sm_catP = simse_str_data(&_sm_expr12);
@@ -53138,7 +53317,7 @@ void ns11_printIlBody(Str* _sm_out, ns11_IlBody* body) {
     _sm_base60 = op.kind;
     ns11_ilOpKindText(&_sm_expr48, _sm_base60);
     ns11_ilPadRight(&ilPadRightText2, _sm_expr48, 16);
-    _sm_base63 = __sm_stringTable[1438];
+    _sm_base63 = __sm_stringTable[1439];
     ns2_joinStrs(&joinStrsText, &rendered, &_sm_base63);
     _sm_text_2.resize(3 + ilPadRightText.size() + ilPadRightText2.size() + joinStrsText.size());
     __sm_catP = simse_str_data(&_sm_text_2);
@@ -53242,7 +53421,7 @@ void ns11_printIlUnit(Str* _sm_out, ns11_IlUnit* unit) {
     std::memcpy(__sm_catP, _sm_expr4.data(), _sm_expr4.size());
     __sm_catP = __sm_catP + _sm_expr4.size();
     std::memcpy(__sm_catP, "  captures (", 12);
-    _sm_base8 = __sm_stringTable[1438];
+    _sm_base8 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr7, simse_addressOf(closure.captures), &_sm_base8);
     _sm_expr9.resize(3 + _sm_expr6.size() + _sm_expr7.size());
     __sm_catP = simse_str_data(&_sm_expr9);
@@ -53477,28 +53656,28 @@ Bool ns11_isCompoundAssignOp(Str* op) {
     Span<Char> _sm_expr2;
     Bool _sm_expr3, _sm_expr1;
     _sm_expr2 = simse_spanOfStr(op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1437]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1438]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1440]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1441]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1434]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1435]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1446]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1447]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1429]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1430]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1431]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1432]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1494]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1495]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1475]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1476]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
     _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1368]);
@@ -53520,77 +53699,77 @@ void ns11_compoundBinaryOp(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1437]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1438]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1507];
+    *_sm_out = __sm_stringTable[1508];
     return;
     L2:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1440]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1441]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1509];
+    *_sm_out = __sm_stringTable[1510];
     return;
     L6:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L11;
     goto L10;
     L11:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1434]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1435]);
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    *_sm_out = __sm_stringTable[1506];
+    *_sm_out = __sm_stringTable[1507];
     return;
     L10:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L15;
     goto L14;
     L15:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1446]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1447]);
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
-    *_sm_out = __sm_stringTable[1511];
+    *_sm_out = __sm_stringTable[1512];
     return;
     L14:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L19;
     goto L18;
     L19:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1431]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1432]);
     if (_sm_expr1) goto L17;
     goto L18;
     L17:;
-    *_sm_out = __sm_stringTable[1502];
+    *_sm_out = __sm_stringTable[1503];
     return;
     L18:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L23;
     goto L22;
     L23:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1494]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1495]);
     if (_sm_expr1) goto L21;
     goto L22;
     L21:;
-    *_sm_out = __sm_stringTable[1538];
+    *_sm_out = __sm_stringTable[1539];
     return;
     L22:;
     _sm_expr1 = _sm_when7_n == 2;
     if (_sm_expr1) goto L27;
     goto L26;
     L27:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1475]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when7_v), __sm_stringTable[1476]);
     if (_sm_expr1) goto L25;
     goto L26;
     L25:;
-    *_sm_out = __sm_stringTable[1530];
+    *_sm_out = __sm_stringTable[1531];
     return;
     L26:;
     _sm_expr1 = _sm_when7_n == 3;
@@ -53601,7 +53780,7 @@ void ns11_compoundBinaryOp(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L29;
     goto L30;
     L29:;
-    *_sm_out = __sm_stringTable[1454];
+    *_sm_out = __sm_stringTable[1455];
     return;
     L30:;
     _sm_expr1 = _sm_when7_n == 3;
@@ -53612,10 +53791,10 @@ void ns11_compoundBinaryOp(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L33;
     goto L34;
     L33:;
-    *_sm_out = __sm_stringTable[1459];
+    *_sm_out = __sm_stringTable[1460];
     return;
     L34:;
-    *_sm_out = __sm_stringTable[1501];
+    *_sm_out = __sm_stringTable[1502];
     return;
 }
 // src/linear/LinearFormPrint.kt
@@ -53808,7 +53987,7 @@ List<ns11_IlSignature> ns11_makeIlSignatures() {
     _sm_expr30 = ns11_IlSignature{ns11_IlOpKind::Pack, __sm_stringTable[750]};
     _sm_expr31 = ns11_IlSignature{ns11_IlOpKind::Concat, __sm_stringTable[750]};
     _sm_expr32 = ns11_IlSignature{ns11_IlOpKind::Return, __sm_stringTable[1208]};
-    _sm_expr33 = ns11_IlSignature{ns11_IlOpKind::ReturnVoid, __sm_stringTable[1540]};
+    _sm_expr33 = ns11_IlSignature{ns11_IlOpKind::ReturnVoid, __sm_stringTable[1541]};
     _sm_expr34 = ns11_IlSignature{ns11_IlOpKind::Lambda, __sm_stringTable[1384]};
     _sm_expr35 = ns11_IlSignature{ns11_IlOpKind::Unsupported, __sm_stringTable[962]};
     _sm_expr36 = ns11_IlSignature{ns11_IlOpKind::Addr, __sm_stringTable[1039]};
@@ -53834,7 +54013,7 @@ void ns11_ilOpKindText(Str* _sm_out, ns11_IlOpKind kind) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L2:;
     _sm_expr4 = (*(&ns11_ilOpKindTexts))[index];
@@ -53901,7 +54080,7 @@ void ns11_ilVarKindText(Str* _sm_out, ns11_IlVarKind kind) {
     *_sm_out = __sm_stringTable[1294];
     return;
     L11:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/linear/LinearFormSig.kt
@@ -53932,7 +54111,7 @@ void ns11_ilMethodKindText(Str* _sm_out, ns11_IlMethodKind kind) {
     *_sm_out = __sm_stringTable[787];
     return;
     L8:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/linear/LinearFormSig.kt
@@ -53961,7 +54140,7 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L2:;
     ns2_xmlKind(&kind, typeNode);
@@ -54000,7 +54179,7 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     goto L11;
     L12:;
     name = ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name);
-    _sm_base8 = __sm_stringTable[1438];
+    _sm_base8 = __sm_stringTable[1439];
     ns2_joinStrs(&joined, &args, &_sm_base8);
     _sm_expr13 = simse_lenOf((*name));
     _sm_expr14 = simse_lenOf(joined);
@@ -54058,11 +54237,11 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     L22:;
     _sm_name_2 = *(ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name));
     _sm_expr30 = simse_spanOfStr(&_sm_name_2);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr30), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr30), __sm_stringTable[1541]);
     if (_sm_expr1) goto L24;
     goto L25;
     L24:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L25:;
     _sm_args_2 = List<Str>();
@@ -54084,7 +54263,7 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     *_sm_out = _sm_name_2;
     return;
     L29:;
-    _sm_base17 = __sm_stringTable[1438];
+    _sm_base17 = __sm_stringTable[1439];
     ns2_joinStrs(&joinStrsText, &_sm_args_2, &_sm_base17);
     _sm_expr20.resize(2 + _sm_name_2.size() + joinStrsText.size());
     __sm_catP = simse_str_data(&_sm_expr20);
@@ -54114,7 +54293,7 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     simse_list_append(params, _sm_expr42);
     goto L33;
     L34:;
-    _sm_base24 = __sm_stringTable[1438];
+    _sm_base24 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_joined_2, &params, &_sm_base24);
     _sm_expr43 = ns2_xmlChildPtr(typeNode, ns3_AstNodeKind::ReturnType);
     ns11_ilTypeText(&ret, _sm_expr43);
@@ -54130,7 +54309,7 @@ void ns11_ilTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     *_sm_out = _sm_out_2;
     return;
     L32:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/linear/LinearFormSig.kt
@@ -54186,7 +54365,7 @@ void ns11_ilReceiverTypeText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     L9:;
     protocolName = *(ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::MachineProtocol));
     _sm_expr14 = simse_spanOfStr(&protocolName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]));
     if (_sm_expr2) goto L11;
     goto L12;
     L11:;
@@ -54688,7 +54867,7 @@ void ns11_ilWritesOf(Str* _sm_out, Str* name, List<Int>* argTypes, ns11_IlBody* 
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_base8 = &ns14_bpMutatesNames;
@@ -54702,13 +54881,13 @@ void ns11_ilWritesOf(Str* _sm_out, Str* name, List<Int>* argTypes, ns11_IlBody* 
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    *_sm_out = __sm_stringTable[1512];
+    *_sm_out = __sm_stringTable[1513];
     return;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L7:;
-    fromDecl = __sm_stringTable[1540];
+    fromDecl = __sm_stringTable[1541];
     _sm_expr1 = ns2_xmlIsEmpty(target);
     _sm_expr9 = !_sm_expr1;
     if (_sm_expr9) goto L10;
@@ -54728,7 +54907,7 @@ void ns11_ilWritesOf(Str* _sm_out, Str* name, List<Int>* argTypes, ns11_IlBody* 
     if (_sm_expr1) goto L14;
     goto L15;
     L14:;
-    fromDecl = __sm_stringTable[1512];
+    fromDecl = __sm_stringTable[1513];
     L15:;
     position = 1;
     goto L19;
@@ -54751,7 +54930,7 @@ void ns11_ilWritesOf(Str* _sm_out, Str* name, List<Int>* argTypes, ns11_IlBody* 
     if (_sm_expr1) goto L22;
     goto L23;
     L22:;
-    fromDecl = __sm_stringTable[1512];
+    fromDecl = __sm_stringTable[1513];
     L23:;
     position = 1;
     L19:;
@@ -54792,7 +54971,7 @@ void ns11_ilWritesOf(Str* _sm_out, Str* name, List<Int>* argTypes, ns11_IlBody* 
     *_sm_out = fromDecl;
     return;
     L33:;
-    mask = __sm_stringTable[1540];
+    mask = __sm_stringTable[1541];
     i = 0;
     L34:;
     _sm_expr6 = simse_lenOf((*argTypes));
@@ -55110,7 +55289,7 @@ void ns11_ilVarTypeName(Str* _sm_out, ns11_IlBody* body, Int slot) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L2:;
     ns11_ilTypeName(&_sm_expr4, body, (simse_addressOf((*(simse_addressOf(body->vars)))[slot]))->typeIndex);
@@ -55264,7 +55443,7 @@ void ns11_ilRenderOperand(Str* _sm_out, ns11_IlBody* body, ns11_IlOperandKind ki
     *_sm_out = _sm_expr7;
     return;
     L19:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/linear/LinearFormSig.kt
@@ -55287,7 +55466,7 @@ void ns11_ilArgList(Str* _sm_out, ns11_IlBody* body, List<Int>* operands, Int fi
     i = i + 1;
     goto L1;
     L2:;
-    _sm_base3 = __sm_stringTable[1438];
+    _sm_base3 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr6, &args, &_sm_base3);
     *_sm_out = _sm_expr6;
     return;
@@ -55398,7 +55577,7 @@ void ns11_statement(ns11_IlExtractor* self, ns3_AstXmlNode* stmt) {
     goto L12;
     L11:;
     typeNode = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Type);
-    typeText = __sm_stringTable[1519];
+    typeText = __sm_stringTable[1520];
     _sm_expr2 = ns2_xmlIsEmpty(typeNode);
     _sm_expr23 = !_sm_expr2;
     if (_sm_expr23) goto L13;
@@ -55953,7 +56132,7 @@ void ns11_assignCompound(ns11_IlExtractor* self, ns3_AstXmlNode* target, Str op,
     goto L6;
     L9:;
     _sm_expr14 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1437]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1438]);
     if (_sm_expr2) goto L14;
     goto L13;
     L14:;
@@ -56252,7 +56431,7 @@ Int ns11_operandOf(ns11_IlExtractor* self, ns3_AstXmlNode* expr) {
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
-    _sm_base4 = __sm_stringTable[1519];
+    _sm_base4 = __sm_stringTable[1520];
     slot = ns11_freshSlotText(self, &_sm_base4);
     ns11_ilOps1(&_sm_expr17, slot);
     ns11_emit(self, ns11_IlOpKind::SetVar_Null, &_sm_expr17);
@@ -56317,13 +56496,13 @@ Int ns11_operandOf(ns11_IlExtractor* self, ns3_AstXmlNode* expr) {
     L29:;
     _sm_base11 = __sm_stringTable[351];
     ns11_unsupported(self, &_sm_base11);
-    _sm_base13 = __sm_stringTable[1519];
+    _sm_base13 = __sm_stringTable[1520];
     _sm_expr10 = ns11_freshSlotText(self, &_sm_base13);
     return _sm_expr10;
     L30:;
     _sm_base15 = __sm_stringTable[858];
     ns11_unsupported(self, &_sm_base15);
-    _sm_base17 = __sm_stringTable[1519];
+    _sm_base17 = __sm_stringTable[1520];
     _sm_expr10 = ns11_freshSlotText(self, &_sm_base17);
     return _sm_expr10;
 }
@@ -56626,10 +56805,10 @@ void ns11_into(ns11_IlExtractor* self, Int slot, ns3_AstXmlNode* e) {
     leftSlot = ns11_operandOf(self, _sm_lhs_2);
     rightSlot = ns11_operandOf(self, rhs);
     _sm_expr43 = simse_spanOfStr(&opText);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr43), __sm_stringTable[1457]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr43), __sm_stringTable[1458]);
     if (_sm_expr2) goto L28;
     _sm_expr43 = simse_spanOfStr(&opText);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr43), __sm_stringTable[1425]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr43), __sm_stringTable[1426]);
     if (_sm_expr2) goto L28;
     goto L29;
     L28:;
@@ -56977,7 +57156,7 @@ Int ns11_place(ns11_IlExtractor* self, ns11_IlOpKind kind, ns3_AstXmlNode* baseE
     _sm_base2 = &pointee;
     ns11_ilPointerNode(&typeNode, _sm_base2);
     L2:;
-    typeText = __sm_stringTable[1435];
+    typeText = __sm_stringTable[1436];
     _sm_expr1 = ns2_xmlIsEmpty(&typeNode);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L3;
@@ -57023,7 +57202,7 @@ Int ns11_staticAddr(ns11_IlExtractor* self, ns3_AstXmlNode e) {
     _sm_base3 = &pointee;
     ns11_ilPointerNode(&typeNode, _sm_base3);
     L2:;
-    typeText = __sm_stringTable[1435];
+    typeText = __sm_stringTable[1436];
     _sm_expr1 = ns2_xmlIsEmpty(&typeNode);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L3;
@@ -57401,7 +57580,7 @@ Int ns11_nameOf(ns11_IlExtractor* self, ns3_AstXmlNode* e) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    text = __sm_stringTable[1519];
+    text = __sm_stringTable[1520];
     ns2_xmlEmptyNode(&captureNode);
     capturedType = simse_dict_getPtr((*(simse_addressOf(_sm_base3->captureTypes))), name);
     _sm_expr1 = capturedType != nullptr;
@@ -57440,7 +57619,7 @@ Int ns11_nameOf(ns11_IlExtractor* self, ns3_AstXmlNode* e) {
     return slot;
     L10:;
     ns11_exprType(&typeNode, self, e);
-    typeText = __sm_stringTable[1519];
+    typeText = __sm_stringTable[1520];
     _sm_expr1 = ns2_xmlIsEmpty(&typeNode);
     if (_sm_expr1) goto L11;
     goto L12;
@@ -57634,7 +57813,7 @@ void ns11_ilConcatValueText(Str* _sm_out, ns11_IlBody* il, Int operand) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns11_ilVarType(&typeNode, il, operand);
@@ -57642,7 +57821,7 @@ void ns11_ilConcatValueText(Str* _sm_out, ns11_IlBody* il, Int operand) {
     if (_sm_expr1) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     _sm_expr1 = ns11_ilConcatIsHandle(&typeNode);
@@ -57660,7 +57839,7 @@ void ns11_ilConcatValueText(Str* _sm_out, ns11_IlBody* il, Int operand) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L9:;
     _sm_base8 = &inner;
@@ -58228,7 +58407,7 @@ void ns11_plusParts(List<Int>* _sm_out, ns11_IlConcatFuser* self, ns11_IlOp* op)
     _sm_base3 = simse_addressOf(op->operands);
     _sm_expr6 = ns11_ilOperandAt(_sm_base3, 1);
     ns11_ilPoolText(&_sm_expr7, self->il, _sm_expr6);
-    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1507]));
+    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1508]));
     if (_sm_expr3) goto L4;
     goto L5;
     L4:;
@@ -59482,14 +59661,14 @@ void ns11_ilPromoteApply(ns11_IlBody* il, Int c, Int at) {
     Str _sm_base18, _sm_base47, _sm_base49, _sm_base50, _sm_base52, _sm_expr3, _sm_expr4, _sm_expr5,
         _sm_expr25, _sm_expr26;
     List<ns11_IlOp>* _sm_base25;
-    List<Int>* _sm_base28, * _sm_base55, * _sm_base60, * _sm_base62, * _sm_base68, * _sm_base73,
-        * _sm_base75, * _sm_base81;
+    List<Int>* _sm_base28, * _sm_base56, * _sm_base61, * _sm_base63, * _sm_base69, * _sm_base74,
+        * _sm_base76, * _sm_base82;
     List<ns11_IlMethod>* _sm_base40;
     ns11_IlMethodKind _sm_base42;
-    List<Int> _sm_base46, _sm_base91, lines, cols, _sm_expr17, _sm_expr20, called, _sm_expr31, built,
+    List<Int> _sm_base46, _sm_base92, lines, cols, _sm_expr17, _sm_expr20, called, _sm_expr31, built,
         _sm_expr36, _sm_expr45, _sm_expr48;
     ns11_IlCallSurface _sm_base53;
-    ns11_IlOpKind _sm_base90, _sm_expr1, _sm_expr2;
+    ns11_IlOpKind _sm_base91, _sm_expr1, _sm_expr2;
     ns11_IlOp* def, * op;
     Bool box, declared, _sm_expr8;
     ns3_AstXmlNode refNode, valueNode, ptrNode;
@@ -59617,32 +59796,32 @@ void ns11_ilPromoteApply(ns11_IlBody* il, Int c, Int at) {
     _sm_base50 = method.writes;
     _sm_base52 = method.places;
     _sm_base53 = method.surface;
-    _sm_expr27 = ns11_IlMethod{_sm_expr26, _sm_base42, method.argCount, method.staticBase, method.returnType, _sm_base46, _sm_base47, method.recvIsValue, _sm_base49, _sm_base50, method.grows, _sm_base52, _sm_base53};
+    _sm_expr27 = ns11_IlMethod{_sm_expr26, _sm_base42, method.argCount, method.staticBase, method.returnType, _sm_base46, _sm_base47, method.recvIsValue, _sm_base49, _sm_base50, method.grows, _sm_base52, _sm_base53, method.declAt};
     simse_list_append((*_sm_base40), _sm_expr27);
     called = List<Int>();
     simse_list_append(called, stack);
     simse_list_append(called, twinAt);
     a = 2;
     L20:;
-    _sm_base55 = simse_addressOf(op->operands);
-    ptrType = simse_lenOf((*_sm_base55));
+    _sm_base56 = simse_addressOf(op->operands);
+    ptrType = simse_lenOf((*_sm_base56));
     _sm_expr8 = a < ptrType;
     if (!(_sm_expr8)) goto L21;
-    simse_list_append(called, (*_sm_base55)[a]);
+    simse_list_append(called, (*_sm_base56)[a]);
     a = a + 1;
     goto L20;
     L21:;
     _sm_expr30 = ns11_IlOp{ns11_IlOpKind::Call, called};
     simse_list_append(ops, _sm_expr30);
-    _sm_base60 = simse_addressOf(il->lines);
-    simse_list_append(lines, (*_sm_base60)[i]);
-    _sm_base62 = simse_addressOf(il->cols);
-    simse_list_append(cols, (*_sm_base62)[i]);
+    _sm_base61 = simse_addressOf(il->lines);
+    simse_list_append(lines, (*_sm_base61)[i]);
+    _sm_base63 = simse_addressOf(il->cols);
+    simse_list_append(cols, (*_sm_base63)[i]);
     ns11_ilOps2(&_sm_expr31, c, stack);
     _sm_expr32 = ns11_IlOp{ns11_IlOpKind::Deref, _sm_expr31};
     simse_list_append(ops, _sm_expr32);
-    simse_list_append(lines, (*_sm_base60)[i]);
-    simse_list_append(cols, (*_sm_base62)[i]);
+    simse_list_append(lines, (*_sm_base61)[i]);
+    simse_list_append(cols, (*_sm_base63)[i]);
     goto L22;
     L19:;
     built = List<Int>();
@@ -59650,25 +59829,25 @@ void ns11_ilPromoteApply(ns11_IlBody* il, Int c, Int at) {
     simse_list_append(built, valueType);
     j = 2;
     L23:;
-    _sm_base68 = simse_addressOf(op->operands);
-    ptrType = simse_lenOf((*_sm_base68));
+    _sm_base69 = simse_addressOf(op->operands);
+    ptrType = simse_lenOf((*_sm_base69));
     _sm_expr8 = j < ptrType;
     if (!(_sm_expr8)) goto L24;
-    simse_list_append(built, (*_sm_base68)[j]);
+    simse_list_append(built, (*_sm_base69)[j]);
     j = j + 1;
     goto L23;
     L24:;
     _sm_expr35 = ns11_IlOp{ns11_IlOpKind::CallCtor, built};
     simse_list_append(ops, _sm_expr35);
-    _sm_base73 = simse_addressOf(il->lines);
-    simse_list_append(lines, (*_sm_base73)[i]);
-    _sm_base75 = simse_addressOf(il->cols);
-    simse_list_append(cols, (*_sm_base75)[i]);
+    _sm_base74 = simse_addressOf(il->lines);
+    simse_list_append(lines, (*_sm_base74)[i]);
+    _sm_base76 = simse_addressOf(il->cols);
+    simse_list_append(cols, (*_sm_base76)[i]);
     ns11_ilOps2(&_sm_expr36, c, stack);
     _sm_expr37 = ns11_IlOp{ns11_IlOpKind::Deref, _sm_expr36};
     simse_list_append(ops, _sm_expr37);
-    simse_list_append(lines, (*_sm_base73)[i]);
-    simse_list_append(cols, (*_sm_base75)[i]);
+    simse_list_append(lines, (*_sm_base74)[i]);
+    simse_list_append(cols, (*_sm_base76)[i]);
     L22:;
     i = i + 1;
     goto L4;
@@ -59679,18 +59858,18 @@ void ns11_ilPromoteApply(ns11_IlBody* il, Int c, Int at) {
     if (_sm_expr8) goto L28;
     goto L26;
     L28:;
-    _sm_base81 = simse_addressOf(op->operands);
-    ptrType = simse_lenOf((*_sm_base81));
+    _sm_base82 = simse_addressOf(op->operands);
+    ptrType = simse_lenOf((*_sm_base82));
     _sm_expr8 = ptrType >= 2;
     if (_sm_expr8) goto L27;
     goto L26;
     L27:;
-    ptrType = (*_sm_base81)[1];
+    ptrType = (*_sm_base82)[1];
     _sm_expr8 = ptrType == c;
     if (_sm_expr8) goto L25;
     goto L26;
     L25:;
-    ns11_ilOps2(&_sm_expr45, (*_sm_base81)[0], c);
+    ns11_ilOps2(&_sm_expr45, (*_sm_base82)[0], c);
     _sm_expr46 = ns11_IlOp{ns11_IlOpKind::SetVar, _sm_expr45};
     simse_list_append(ops, _sm_expr46);
     simse_list_append(lines, (*(simse_addressOf(il->lines)))[i]);
@@ -59698,9 +59877,9 @@ void ns11_ilPromoteApply(ns11_IlBody* il, Int c, Int at) {
     i = i + 1;
     goto L4;
     L26:;
-    _sm_base90 = op->kind;
-    _sm_base91 = op->operands;
-    _sm_expr47 = ns11_IlOp{_sm_base90, _sm_base91};
+    _sm_base91 = op->kind;
+    _sm_base92 = op->operands;
+    _sm_expr47 = ns11_IlOp{_sm_base91, _sm_base92};
     simse_list_append(ops, _sm_expr47);
     simse_list_append(lines, (*(simse_addressOf(il->lines)))[i]);
     simse_list_append(cols, (*(simse_addressOf(il->cols)))[i]);
@@ -60795,7 +60974,7 @@ void ns11_ilReuseHit(ns11_IlReuseHit* _sm_out, ns11_IlBody* il, Dictionary<Str, 
     goto L2;
     L1:;
     _sm_expr6 = -1;
-    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1540], _sm_expr6, _sm_expr6};
+    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1541], _sm_expr6, _sm_expr6};
     *_sm_out = _sm_expr8;
     return;
     L2:;
@@ -60809,7 +60988,7 @@ void ns11_ilReuseHit(ns11_IlReuseHit* _sm_out, ns11_IlBody* il, Dictionary<Str, 
     goto L5;
     L4:;
     _sm_expr12 = -1;
-    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1540], _sm_expr12, _sm_expr12};
+    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1541], _sm_expr12, _sm_expr12};
     *_sm_out = _sm_expr8;
     return;
     L5:;
@@ -60820,7 +60999,7 @@ void ns11_ilReuseHit(ns11_IlReuseHit* _sm_out, ns11_IlBody* il, Dictionary<Str, 
     goto L8;
     L7:;
     _sm_expr17 = -1;
-    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1540], _sm_expr17, _sm_expr17};
+    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1541], _sm_expr17, _sm_expr17};
     *_sm_out = _sm_expr8;
     return;
     L8:;
@@ -60833,7 +61012,7 @@ void ns11_ilReuseHit(ns11_IlReuseHit* _sm_out, ns11_IlBody* il, Dictionary<Str, 
     goto L10;
     L9:;
     _sm_expr23 = -1;
-    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1540], _sm_expr23, _sm_expr23};
+    _sm_expr8 = ns11_IlReuseHit{__sm_stringTable[1541], _sm_expr23, _sm_expr23};
     *_sm_out = _sm_expr8;
     return;
     L10:;
@@ -62194,7 +62373,7 @@ void ns11_renamedTo(Str* _sm_out, ns11_SimRenamer* self, Str* name) {
     i = i - 1;
     goto L1;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/linear/SimplifyNames.kt
@@ -62266,7 +62445,7 @@ void ns11_inList(List<ns3_AstXmlNode>* _sm_out, ns11_SimRenamer* self, List<ns3_
     L1:;
     _sm_expr3 = tryAdvance(&_sm_for2, &stmt);
     if (!(_sm_expr3)) goto L2;
-    name = __sm_stringTable[1540];
+    name = __sm_stringTable[1541];
     ns2_xmlKind(&_sm_expr4, stmt);
     _sm_expr5 = ns3_AstNodeCategory::StmtVarDecl;
     _sm_expr3 = _sm_expr4 == _sm_expr5;
@@ -62300,7 +62479,7 @@ void ns11_inList(List<ns3_AstXmlNode>* _sm_out, ns11_SimRenamer* self, List<ns3_
     _sm_stmt_2 = ns11_rewrite(self, simse_addressOf((*stmts)[i]), true);
     _sm_base10 = simse_addressOf(emitted[i]);
     _sm_expr10 = simse_spanOfStr(_sm_base10);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1541]));
     if (_sm_expr3) goto L9;
     goto L10;
     L9:;
@@ -62457,7 +62636,7 @@ ns3_AstXmlNode ns11_rewrite(ns11_SimRenamer* self, ns3_AstXmlNode* node, Bool na
     _sm_expr28 = ns2_xmlAttr(node, ns3_AstNodeAttributeKind::Name);
     ns11_renamedTo(&mapped, self, _sm_expr28);
     _sm_expr29 = simse_spanOfStr(&mapped);
-    _sm_expr4 = (!equals(simse_addressOf(_sm_expr29), __sm_stringTable[1540]));
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr29), __sm_stringTable[1541]));
     if (_sm_expr4) goto L21;
     goto L22;
     L21:;
@@ -62521,7 +62700,7 @@ Bool ns11_linIsSpellableType(ns3_AstXmlNode* typeNode) {
     L1:;
     _sm_expr5 = ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name);
     _sm_base2 = *(_sm_expr5);
-    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1541]));
     return _sm_expr2;
     L2:;
     _sm_expr1 = ns3_AstNodeCategory::TypeIntLit;
@@ -62538,7 +62717,7 @@ Bool ns11_linIsSpellableType(ns3_AstXmlNode* typeNode) {
     L8:;
     _sm_expr5 = ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name);
     _sm_base4 = *(_sm_expr5);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base4))), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base4))), __sm_stringTable[1541]);
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -62665,7 +62844,7 @@ void ns11_linHoistInList(List<ns3_AstXmlNode>* _sm_out, List<ns3_AstXmlNode>* st
     _sm_expr6 = ns2_xmlLine(stmt);
     _sm_expr7 = ns2_xmlColumn(stmt);
     ns11_linStmt(&assignment, ns3_AstNodeCategory::StmtAssign, _sm_expr6, _sm_expr7);
-    _sm_expr8 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1517]};
+    _sm_expr8 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1518]};
     _sm_base5 = simse_addressOf(assignment.attributes);
     simse_list_append((*_sm_base5), _sm_expr8);
     _sm_expr9 = ns2_xmlLine(stmt);
@@ -62813,7 +62992,7 @@ void ns11_linMergeElementBlock(ns3_AstXmlNode* stmt, ns3_AstNodeKind role, List<
     L2:;
     ns11_linElementBindingSlot(&itemName, block);
     _sm_expr2 = simse_spanOfStr(&itemName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1541]));
     if (_sm_expr1) goto L3;
     goto L18;
     L3:;
@@ -62834,7 +63013,7 @@ void ns11_linMergeElementBlock(ns3_AstXmlNode* stmt, ns3_AstNodeKind role, List<
     L8:;
     ns11_linFoldElementBinding(&loopName, block, itemName);
     _sm_expr2 = simse_spanOfStr(&loopName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1541]));
     if (_sm_expr1) goto L10;
     goto L18;
     L10:;
@@ -62887,12 +63066,12 @@ void ns11_linElementBindingSlot(Str* _sm_out, ns3_AstXmlNode* block) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     ns18_semaForElementSlot(&itemName, child);
     _sm_expr7 = simse_spanOfStr(&itemName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
@@ -62902,7 +63081,7 @@ void ns11_linElementBindingSlot(Str* _sm_out, ns3_AstXmlNode* block) {
     seen = seen + 1;
     goto L1;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/linear/SimplifyNames.kt
@@ -62986,7 +63165,7 @@ void ns11_linFoldElementBinding(Str* _sm_out, ns3_AstXmlNode* block, Str itemNam
     Span<ns3_AstXmlNode> _sm_expr1;
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for21;
     ns3_AstNodeKind _sm_expr6, _sm_expr7;
-    loopName = __sm_stringTable[1540];
+    loopName = __sm_stringTable[1541];
     seen = 0;
     removed = false;
     kept = List<ns3_AstXmlNode>();
@@ -63135,7 +63314,7 @@ void ns11_memberOf(Str* _sm_out, ns11_TskTask* self, Str* name) {
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/linear/Task.kt
@@ -63273,7 +63452,7 @@ void ns11_tskCallName(Str* _sm_out, ns3_AstXmlNode* call) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr4 = ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name);
@@ -63296,7 +63475,7 @@ Bool ns11_tskIsSuspension(ns3_AstXmlNode* node, Dictionary<Str, ns3_AstXmlNode>*
     L2:;
     ns11_tskCallName(&name, node);
     _sm_expr4 = simse_spanOfStr(&name);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -63347,7 +63526,7 @@ Str ns11_member(ns11_TskMachinery* self, Str name) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    return __sm_stringTable[1540];
+    return __sm_stringTable[1541];
     L2:;
     _sm_expr3 = simse_dict_getPtr((*_sm_base1), name);
     ns11_tskFieldMember(&_sm_expr4, *_sm_expr3);
@@ -63373,7 +63552,7 @@ ns11_TskTask ns11_run(ns11_TskMachinery* self, List<ns3_AstXmlNode>* body) {
     _sm_expr1 = List<ns11_TskField>();
     _sm_expr2 = List<ns3_AstXmlNode>();
     _sm_expr3 = Dictionary<Str, ns3_AstXmlNode>();
-    task = ns11_TskTask{_sm_expr1, _sm_expr2, _sm_expr3, __sm_stringTable[1540]};
+    task = ns11_TskTask{_sm_expr1, _sm_expr2, _sm_expr3, __sm_stringTable[1541]};
     _sm_base1 = *(body);
     ns11_collectFields(self, _sm_base1);
     _sm_base2 = simse_addressOf(self->error);
@@ -63702,7 +63881,7 @@ void ns11_suspension(ns11_TskMachinery* self, ns3_AstXmlNode* call, Str bindName
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for9;
     ns11_tskCallName(&calleeName, call);
     _sm_expr1 = simse_spanOfStr(&calleeName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -63727,7 +63906,7 @@ void ns11_suspension(ns11_TskMachinery* self, ns3_AstXmlNode* call, Str bindName
     goto L4;
     L5:;
     _sm_expr1 = simse_spanOfStr(&bindName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -63914,7 +64093,7 @@ void ns11_statements(ns11_TskMachinery* self, ns3_AstXmlNode* stmt, List<ns3_Ast
     goto L25;
     L24:;
     _sm_expr29 = ns11_expr(self, targetNode);
-    ns11_suspension(self, value, __sm_stringTable[1540], _sm_expr29, true, out);
+    ns11_suspension(self, value, __sm_stringTable[1541], _sm_expr29, true, out);
     L25:;
     return;
     L22:;
@@ -63942,7 +64121,7 @@ void ns11_statements(ns11_TskMachinery* self, ns3_AstXmlNode* stmt, List<ns3_Ast
     goto L30;
     L29:;
     ns2_xmlEmptyNode(&_sm_expr35);
-    ns11_suspension(self, inner, __sm_stringTable[1540], _sm_expr35, false, out);
+    ns11_suspension(self, inner, __sm_stringTable[1541], _sm_expr35, false, out);
     return;
     L30:;
     _sm_children_3 = List<ns3_AstXmlNode>();
@@ -63981,7 +64160,7 @@ void ns11_statements(ns11_TskMachinery* self, ns3_AstXmlNode* stmt, List<ns3_Ast
     L39:;
     _sm_expr43 = ns11_member(self, __sm_stringTable[1155]);
     ns11_yldThisMember(&_sm_expr44, &_sm_expr43);
-    ns11_suspension(self, _sm_value_2, __sm_stringTable[1540], _sm_expr44, true, out);
+    ns11_suspension(self, _sm_value_2, __sm_stringTable[1541], _sm_expr44, true, out);
     ns11_completion(self, out);
     return;
     L37:;
@@ -64086,7 +64265,7 @@ void ns11_exprAt(ns3_AstXmlNode* _sm_out, ns11_TskMachinery* self, ns3_AstXmlNod
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_base7 = __sm_stringTable[1540];
+    _sm_base7 = __sm_stringTable[1541];
     ns11_yldThisMember(&_sm_expr8, &_sm_base7);
     *_sm_out = _sm_expr8;
     return;
@@ -64147,7 +64326,7 @@ void ns11_linLowerAsync(ns11_TskTask* _sm_out, ns3_AstXmlNode* decl, ns3_AstXmlN
     _sm_expr1 = Dictionary<Str, ns3_AstXmlNode>();
     _sm_expr2 = Dictionary<Str, Int>();
     _sm_expr3 = List<Str>();
-    machinery = ns11_TskMachinery{decl, returnType, hasValue, asyncNames, _sm_expr1, _sm_expr2, _sm_expr3, 0, 0, __sm_stringTable[1540]};
+    machinery = ns11_TskMachinery{decl, returnType, hasValue, asyncNames, _sm_expr1, _sm_expr2, _sm_expr3, 0, 0, __sm_stringTable[1541]};
     _sm_expr4 = ns11_run(simse_addressOf(machinery), &linearBody);
     *_sm_out = _sm_expr4;
     return;
@@ -64328,7 +64507,7 @@ void ns11_ilVerifyStructure(Str* _sm_out, ns11_IlBody* il) {
     if (!(_sm_expr3)) goto L22;
     ns11_ilOperandKindAt(&kind, &tokens, j);
     value = (*_sm_base28)[j];
-    problem = __sm_stringTable[1540];
+    problem = __sm_stringTable[1541];
     _sm_expr31 = ns11_IlOperandKind::Var;
     _sm_expr3 = kind == _sm_expr31;
     if (_sm_expr3) goto L23;
@@ -64421,7 +64600,7 @@ void ns11_ilVerifyStructure(Str* _sm_out, ns11_IlBody* il) {
     problem = __sm_stringTable[301];
     L56:;
     _sm_expr63 = simse_spanOfStr(&problem);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr63), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr63), __sm_stringTable[1541]));
     if (_sm_expr3) goto L58;
     goto L59;
     L58:;
@@ -64532,7 +64711,7 @@ void ns11_ilVerifyStructure(Str* _sm_out, ns11_IlBody* il) {
     i = i + 1;
     goto L8;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/linear/VerifyIl.kt
@@ -65211,7 +65390,7 @@ void ns11_ilVerifyBaseline(List<List<Str>>* _sm_out, ns11_IlUnit* unit) {
     _sm_base3 = &found;
     ns11_ilVerifyFindings(_sm_base2, _sm_base3);
     simse_list_append(baseline, found);
-    _sm_base5 = __sm_stringTable[1482];
+    _sm_base5 = __sm_stringTable[1483];
     _sm_expr1 = ns3_diagOn(&_sm_base5);
     if (_sm_expr1) goto L3;
     goto L5;
@@ -65235,7 +65414,7 @@ void ns11_ilVerifyBaseline(List<List<Str>>* _sm_out, ns11_IlUnit* unit) {
     std::memcpy(__sm_catP, countText.data(), countText.size());
     __sm_catP = __sm_catP + countText.size();
     std::memcpy(__sm_catP, " unwritten read(s) of its own", 29);
-    ns3_diagTrace(__sm_stringTable[1482], _sm_expr5);
+    ns3_diagTrace(__sm_stringTable[1483], _sm_expr5);
     _sm_expr6 = simse_spanOf(&found);
     _sm_for4 = iterValues(simse_addressOf(_sm_expr6));
     L4:;
@@ -65248,7 +65427,7 @@ void ns11_ilVerifyBaseline(List<List<Str>>* _sm_out, ns11_IlUnit* unit) {
     std::memcpy(__sm_catP, key.data(), key.size());
     __sm_catP = __sm_catP + key.size();
     *__sm_catP = (char) ('\'');
-    ns3_diagTrace(__sm_stringTable[1482], _sm_expr8);
+    ns3_diagTrace(__sm_stringTable[1483], _sm_expr8);
     goto L4;
     L5:;
     _sm_expr9 = simse_spanOf(simse_addressOf(unit->lambdas));
@@ -65302,7 +65481,7 @@ void ns11_ilVerifyCompare(ns11_IlBody* il, List<Str>* baseline, Str stage) {
     symbol = il->symbol;
     ns11_ilVerifyStructure(&structural, il);
     _sm_expr1 = simse_spanOfStr(&structural);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L3;
     goto L5;
     L3:;
@@ -65368,7 +65547,7 @@ void ns11_ilVerifyCompare(ns11_IlBody* il, List<Str>* baseline, Str stage) {
     if (_sm_expr2) goto L11;
     goto L6;
     L11:;
-    _sm_base18 = __sm_stringTable[1514];
+    _sm_base18 = __sm_stringTable[1515];
     colon = indexOf(simse_addressOf(key), &_sm_base18);
     name = substr(simse_addressOf(key), 0, colon);
     _sm_expr13 = colon + 1;
@@ -65558,7 +65737,7 @@ void ns11_yldBinary(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode lhs, ns3_AstXmlNode 
     Str op;
     ns3_AstXmlNode node, left, right;
     ns3_AstNodeAttribute _sm_expr1;
-    op = __sm_stringTable[1457];
+    op = __sm_stringTable[1458];
     ns11_yldExpr(&node, ns3_AstNodeCategory::ExprBinary);
     _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, op};
     _sm_base3 = simse_addressOf(node.attributes);
@@ -65639,7 +65818,7 @@ void ns11_yldAssign(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode target, ns3_AstXmlNo
     ns3_AstXmlNode node, targetNode, valueNode;
     ns3_AstNodeAttribute _sm_expr1;
     ns11_yldStmt(&node, ns3_AstNodeCategory::StmtAssign);
-    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1517]};
+    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1518]};
     _sm_base3 = simse_addressOf(node.attributes);
     simse_list_append((*_sm_base3), _sm_expr1);
     targetNode = target;
@@ -66149,7 +66328,7 @@ ns11_Yielded ns11_run(ns11_YldMachinery* self, List<ns3_AstXmlNode>* body) {
     ns11_YldMethod _sm_expr7;
     _sm_expr1 = List<ns11_YldField>();
     _sm_expr2 = List<ns11_YldMethod>();
-    yielded = ns11_Yielded{_sm_expr1, _sm_expr2, __sm_stringTable[1540]};
+    yielded = ns11_Yielded{_sm_expr1, _sm_expr2, __sm_stringTable[1541]};
     _sm_base1 = *(body);
     ns11_collectFields(self, _sm_base1, &yielded);
     _sm_base3 = simse_addressOf(self->error);
@@ -66827,7 +67006,7 @@ void ns11_linLowerYield(ns11_Yielded* _sm_out, ns3_AstXmlNode* decl, ns3_AstXmlN
     valueTypeText = __sm_stringTable[1049];
     _sm_expr1 = Dictionary<Str, ns3_AstXmlNode>();
     _sm_expr2 = List<Str>();
-    machinery = ns11_YldMachinery{decl, elementType, valueTypeText, _sm_expr1, _sm_expr2, 0, __sm_stringTable[1540]};
+    machinery = ns11_YldMachinery{decl, elementType, valueTypeText, _sm_expr1, _sm_expr2, 0, __sm_stringTable[1541]};
     _sm_expr3 = ns11_run(simse_addressOf(machinery), &linearBody);
     *_sm_out = _sm_expr3;
     return;
@@ -66912,7 +67091,7 @@ void ns13_foldLiteralText(Str* _sm_out, ns3_AstXmlNode* e) {
     *_sm_out = *(_sm_expr4);
     return;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/optimizations/FoldExprs.kt
@@ -67117,14 +67296,14 @@ Bool ns13_foldArithOp(Str* op) {
     if (_sm_expr1) goto L20;
     goto L3;
     L20:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1454]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1455]);
     if (_sm_expr1) goto L1;
     L3:;
     _sm_expr1 = _sm_when2_n == 2;
     if (_sm_expr1) goto L21;
     goto L2;
     L21:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1459]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1460]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -67144,14 +67323,14 @@ Bool ns13_foldCompareOp(Str* op) {
     if (_sm_expr1) goto L8;
     goto L7;
     L8:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1457]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1458]);
     if (_sm_expr1) goto L1;
     L7:;
     _sm_expr1 = _sm_when3_n == 2;
     if (_sm_expr1) goto L9;
     goto L6;
     L9:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1425]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1426]);
     if (_sm_expr1) goto L1;
     L6:;
     _sm_expr1 = _sm_when3_n == 1;
@@ -67166,7 +67345,7 @@ Bool ns13_foldCompareOp(Str* op) {
     if (_sm_expr1) goto L11;
     goto L4;
     L11:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1455]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1456]);
     if (_sm_expr1) goto L1;
     L4:;
     _sm_expr1 = _sm_when3_n == 1;
@@ -67181,7 +67360,7 @@ Bool ns13_foldCompareOp(Str* op) {
     if (_sm_expr1) goto L13;
     goto L2;
     L13:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1458]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1459]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -67635,7 +67814,7 @@ void ns13_foldGlobalScanBody(ns3_AstXmlNode* node) {
     targetName = *(ns2_xmlAttr(target, ns3_AstNodeAttributeKind::Name));
     L4:;
     _sm_expr5 = simse_spanOfStr(&targetName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -68004,7 +68183,7 @@ void ns13_linOptPassName(Str* _sm_out, Int index) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr4 = (simse_addressOf((*passes)[index]))->name;
@@ -68168,7 +68347,7 @@ void ns13_foldIntOp(Opt<Int>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L41;
     goto L40;
     L41:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1454]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1455]);
     if (_sm_expr1) goto L39;
     goto L40;
     L39:;
@@ -68191,7 +68370,7 @@ void ns13_foldIntOp(Opt<Int>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L48;
     goto L47;
     L48:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1459]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1460]);
     if (_sm_expr1) goto L46;
     goto L47;
     L46:;
@@ -68433,7 +68612,7 @@ void ns13_foldCompareValue(Opt<Bool>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1457]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1458]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -68446,7 +68625,7 @@ void ns13_foldCompareValue(Opt<Bool>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1425]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1426]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -68473,7 +68652,7 @@ void ns13_foldCompareValue(Opt<Bool>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L15;
     goto L14;
     L15:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1455]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1456]);
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
@@ -68500,7 +68679,7 @@ void ns13_foldCompareValue(Opt<Bool>* _sm_out, Str* op, Int a, Int b) {
     if (_sm_expr1) goto L23;
     goto L22;
     L23:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1458]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1459]);
     if (_sm_expr1) goto L21;
     goto L22;
     L21:;
@@ -68526,7 +68705,7 @@ void ns13_foldCompareBool(Opt<Bool>* _sm_out, Str* op, Bool a, Bool b) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1457]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1458]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -68539,7 +68718,7 @@ void ns13_foldCompareBool(Opt<Bool>* _sm_out, Str* op, Bool a, Bool b) {
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1425]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1426]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -68708,7 +68887,7 @@ void ns13_foldConstWriteName(Str* _sm_out, ns3_AstXmlNode* stmt) {
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr5 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Name);
@@ -68720,7 +68899,7 @@ void ns13_foldConstWriteName(Str* _sm_out, ns3_AstXmlNode* stmt) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     target = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Target);
@@ -68728,7 +68907,7 @@ void ns13_foldConstWriteName(Str* _sm_out, ns3_AstXmlNode* stmt) {
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L8:;
     _sm_expr5 = ns2_xmlAttr(target, ns3_AstNodeAttributeKind::Name);
@@ -68750,7 +68929,7 @@ void ns13_foldConstWrite(Opt<ns13_FoldConstSlot>* _sm_out, ns3_AstXmlNode* stmt)
     ns13_FoldConstSlot _sm_expr11;
     ns13_foldConstWriteName(&name, stmt);
     _sm_expr1 = simse_spanOfStr(&name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -68767,7 +68946,7 @@ void ns13_foldConstWrite(Opt<ns13_FoldConstSlot>* _sm_out, ns3_AstXmlNode* stmt)
     L3:;
     _sm_expr6 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Op);
     _sm_base4 = *(_sm_expr6);
-    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base4))), __sm_stringTable[1517]));
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base4))), __sm_stringTable[1518]));
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -68815,7 +68994,7 @@ void ns13_foldConstCountWrites(ns3_AstXmlNode* node, Dictionary<Str, Int>* count
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for1;
     ns13_foldConstWriteName(&name, node);
     _sm_expr1 = simse_spanOfStr(&name);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -69041,7 +69220,7 @@ void ns13_foldToStringText(Str* _sm_out, ns3_AstXmlNode* recv) {
     if (_sm_expr7) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     _sm_expr8 = simse_optValue(simse_addressOf(value));
@@ -69049,7 +69228,7 @@ void ns13_foldToStringText(Str* _sm_out, ns3_AstXmlNode* recv) {
     *_sm_out = _sm_expr9;
     return;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/optimizations/PassFoldToString.kt
@@ -69323,14 +69502,14 @@ void ns13_linCollectLabelMerges(List<ns3_AstXmlNode>* stmts, Dictionary<Str, Str
     Bool _sm_expr2;
     Span<Char> _sm_expr4;
     List<ns3_AstXmlNode> inner;
-    previous = __sm_stringTable[1540];
+    previous = __sm_stringTable[1541];
     _sm_expr1 = simse_spanOf(stmts);
     _sm_for1 = iter(simse_addressOf(_sm_expr1));
     ns3_AstXmlNode* stmt;
     L1:;
     _sm_expr2 = tryAdvance(&_sm_for1, &stmt);
     if (!(_sm_expr2)) goto L2;
-    name = __sm_stringTable[1540];
+    name = __sm_stringTable[1541];
     _sm_expr2 = ns11_linIsLabel(stmt);
     if (_sm_expr2) goto L3;
     goto L4;
@@ -69338,12 +69517,12 @@ void ns13_linCollectLabelMerges(List<ns3_AstXmlNode>* stmts, Dictionary<Str, Str
     name = *(ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Name));
     L4:;
     _sm_expr4 = simse_spanOfStr(&name);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]));
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
     _sm_expr4 = simse_spanOfStr(&previous);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]));
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
@@ -69353,7 +69532,7 @@ void ns13_linCollectLabelMerges(List<ns3_AstXmlNode>* stmts, Dictionary<Str, Str
     previous = name;
     goto L1;
     L6:;
-    previous = __sm_stringTable[1540];
+    previous = __sm_stringTable[1541];
     _sm_expr2 = ns11_linIsBlock(stmt);
     if (_sm_expr2) goto L11;
     goto L1;
@@ -69710,7 +69889,7 @@ Bool ns13_linDeadStoreIsDead(ns3_AstXmlNode* stmt, Dictionary<Str, Bool>* declar
     if (_sm_expr3) goto L1;
     _sm_expr4 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Op);
     _sm_base2 = *(_sm_expr4);
-    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1517]));
+    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1518]));
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -70634,7 +70813,7 @@ void ns13_linUseDefReads(ns3_AstXmlNode* stmt, List<Str>* uses, Dictionary<Str, 
     L4:;
     _sm_expr4 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Op);
     _sm_base2 = *(_sm_expr4);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1517]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1518]);
     if (_sm_expr3) goto L3;
     goto L2;
     L3:;
@@ -70903,7 +71082,7 @@ Bool ns14_bpMutatesMark(ns3_AstXmlNode* decl) {
     L4:;
     return false;
     L5:;
-    _sm_base6 = __sm_stringTable[1508];
+    _sm_base6 = __sm_stringTable[1509];
     parts = split(simse_addressOf(args), &_sm_base6);
     _sm_expr7 = simse_spanOf(&parts);
     _sm_for1 = iter(simse_addressOf(_sm_expr7));
@@ -70940,7 +71119,7 @@ void ns14_bpMutatesPositions(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     args = *(ns2_xmlAttr(decl, ns3_AstNodeAttributeKind::GeneratorArgs));
@@ -70949,10 +71128,10 @@ void ns14_bpMutatesPositions(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
-    _sm_base6 = __sm_stringTable[1508];
+    _sm_base6 = __sm_stringTable[1509];
     parts = split(simse_addressOf(args), &_sm_base6);
     _sm_expr7 = simse_spanOf(&parts);
     _sm_for2 = iter(simse_addressOf(_sm_expr7));
@@ -70972,7 +71151,7 @@ void ns14_bpMutatesPositions(Str* _sm_out, ns3_AstXmlNode* decl) {
     *_sm_out = _sm_expr12;
     return;
     L7:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/BorrowParams.kt
@@ -71005,7 +71184,7 @@ Bool ns14_bpGrowsMark(ns3_AstXmlNode* decl) {
     L4:;
     return false;
     L5:;
-    _sm_base6 = __sm_stringTable[1508];
+    _sm_base6 = __sm_stringTable[1509];
     parts = split(simse_addressOf(args), &_sm_base6);
     _sm_expr7 = simse_spanOf(&parts);
     _sm_for3 = iter(simse_addressOf(_sm_expr7));
@@ -71083,7 +71262,7 @@ void ns14_bpSigAdd(Dictionary<Str, Str>* sigs, Str name, Str positions) {
     if (_sm_expr1) goto L1;
     goto L4;
     L1:;
-    _sm_base3 = __sm_stringTable[1508];
+    _sm_base3 = __sm_stringTable[1509];
     _sm_expr2 = split(old, &_sm_base3);
     _sm_expr3 = simse_spanOf(&_sm_expr2);
     _sm_for5 = iterValues(simse_addressOf(_sm_expr3));
@@ -71100,7 +71279,7 @@ void ns14_bpSigAdd(Dictionary<Str, Str>* sigs, Str name, Str positions) {
     simse_dict_insert(merged, _sm_expr7, true);
     goto L3;
     L4:;
-    _sm_base6 = __sm_stringTable[1508];
+    _sm_base6 = __sm_stringTable[1509];
     _sm_expr8 = split(simse_addressOf(positions), &_sm_base6);
     _sm_expr9 = simse_spanOf(&_sm_expr8);
     _sm_for6 = iterValues(simse_addressOf(_sm_expr9));
@@ -71123,7 +71302,7 @@ void ns14_bpSigAdd(Dictionary<Str, Str>* sigs, Str name, Str positions) {
     simse_dict_insert(merged, _sm_expr15, true);
     goto L7;
     L8:;
-    text = __sm_stringTable[1540];
+    text = __sm_stringTable[1541];
     _sm_expr16 = simse_dict_keys(merged);
     _sm_expr17 = simse_spanOf(&_sm_expr16);
     _sm_for7 = iterValues(simse_addressOf(_sm_expr17));
@@ -71132,7 +71311,7 @@ void ns14_bpSigAdd(Dictionary<Str, Str>* sigs, Str name, Str positions) {
     _sm_expr1 = tryAdvance(&_sm_for7, &at);
     if (!(_sm_expr1)) goto L13;
     _sm_expr19 = simse_spanOfStr(&text);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]));
     if (_sm_expr1) goto L14;
     goto L15;
     L14:;
@@ -71287,7 +71466,7 @@ void ns14_bpCollectDecls(ns3_AstXmlNode* module, Dictionary<Str, Bool>* types, D
     if (_sm_expr3) goto L28;
     goto L29;
     L28:;
-    ns14_bpSigAdd(authorSigs, name, __sm_stringTable[1512]);
+    ns14_bpSigAdd(authorSigs, name, __sm_stringTable[1513]);
     L29:;
     ns14_bpMutatesPositions(&positions, decl);
     _sm_expr37 = simse_lenOf(positions);
@@ -71304,7 +71483,7 @@ void ns14_bpCollectDecls(ns3_AstXmlNode* module, Dictionary<Str, Bool>* types, D
     goto L1;
     L33:;
     shifted = Dictionary<Int, Bool>();
-    _sm_base16 = __sm_stringTable[1508];
+    _sm_base16 = __sm_stringTable[1509];
     _sm_expr41 = split(simse_addressOf(positions), &_sm_base16);
     _sm_expr42 = simse_spanOf(&_sm_expr41);
     _sm_for9 = iterValues(simse_addressOf(_sm_expr42));
@@ -71327,7 +71506,7 @@ void ns14_bpCollectDecls(ns3_AstXmlNode* module, Dictionary<Str, Bool>* types, D
     simse_dict_insert(shifted, _sm_expr49, true);
     goto L35;
     L36:;
-    text = __sm_stringTable[1540];
+    text = __sm_stringTable[1541];
     _sm_expr50 = simse_dict_keys(shifted);
     _sm_expr51 = simse_spanOf(&_sm_expr50);
     _sm_for10 = iterValues(simse_addressOf(_sm_expr51));
@@ -71335,7 +71514,7 @@ void ns14_bpCollectDecls(ns3_AstXmlNode* module, Dictionary<Str, Bool>* types, D
     _sm_expr3 = tryAdvance(&_sm_for10, &at);
     if (!(_sm_expr3)) goto L41;
     _sm_expr53 = simse_spanOfStr(&text);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr53), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr53), __sm_stringTable[1541]));
     if (_sm_expr3) goto L42;
     goto L43;
     L42:;
@@ -71612,7 +71791,7 @@ Bool ns14_bpIsConstruct(ns3_AstXmlNode* callee, Dictionary<Str, Bool>* types) {
     goto L8;
     L10:;
     _sm_expr10 = simse_spanOfStr(&member);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1489]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1490]));
     if (_sm_expr2) goto L9;
     goto L8;
     L9:;
@@ -71744,7 +71923,7 @@ Int ns14_bpClassifyPlace(ns3_AstXmlNode* node, Dictionary<Str, Bool>* fresh, Dic
     L8:;
     ns14_forItemMachine(&stepMachine, &name);
     _sm_expr8 = simse_spanOfStr(&stepMachine);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr8), __sm_stringTable[1541]));
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
@@ -71846,7 +72025,7 @@ Int ns14_bpClassifyPlace(ns3_AstXmlNode* node, Dictionary<Str, Bool>* fresh, Dic
     return ns14_bpSlotFresh;
     L37:;
     _sm_reach_2 = ns14_bpSlotFresh;
-    _sm_base26 = __sm_stringTable[1508];
+    _sm_base26 = __sm_stringTable[1509];
     positions = split(provenance, &_sm_base26);
     _sm_expr39 = simse_spanOf(&positions);
     _sm_for15 = iterValues(simse_addressOf(_sm_expr39));
@@ -72378,7 +72557,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     simse_dict_insert(ok, _sm_base17, false);
     goto L14;
     L19:;
-    _sm_base19 = __sm_stringTable[1508];
+    _sm_base19 = __sm_stringTable[1509];
     indexes = split(sig, &_sm_base19);
     _sm_expr16 = simse_spanOf(&indexes);
     _sm_for23 = iterValues(simse_addressOf(_sm_expr16));
@@ -72481,7 +72660,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     if (_sm_expr2) goto L46;
     goto L49;
     L46:;
-    _sm_base41 = __sm_stringTable[1508];
+    _sm_base41 = __sm_stringTable[1509];
     _sm_indexes_2 = split(marks, &_sm_base41);
     _sm_expr42 = simse_spanOf(&_sm_indexes_2);
     _sm_for28 = iterValues(simse_addressOf(_sm_expr42));
@@ -72519,7 +72698,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     changed = true;
     goto L36;
     L54:;
-    text = __sm_stringTable[1540];
+    text = __sm_stringTable[1541];
     _sm_expr53 = simse_dict_keys(_sm_positions_2);
     _sm_expr54 = simse_spanOf(&_sm_expr53);
     _sm_for29 = iterValues(simse_addressOf(_sm_expr54));
@@ -72527,7 +72706,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     _sm_expr2 = tryAdvance(&_sm_for29, &_sm_at_4);
     if (!(_sm_expr2)) goto L59;
     _sm_expr56 = simse_spanOfStr(&text);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr56), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr56), __sm_stringTable[1541]));
     if (_sm_expr2) goto L60;
     goto L61;
     L60:;
@@ -72584,7 +72763,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     _sm_base56 = _sm_fact_2->name;
     _sm_expr2 = simse_dict_has((*writesOf), _sm_base56);
     if (_sm_expr2) goto L70;
-    why = __sm_stringTable[1540];
+    why = __sm_stringTable[1541];
     _sm_expr69 = simse_spanOf(simse_addressOf(_sm_fact_2->events));
     _sm_for32 = iter(simse_addressOf(_sm_expr69));
     L75:;
@@ -72612,7 +72791,7 @@ void ns14_bpInferWrites(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* blocked
     goto L75;
     L80:;
     sigOk = true;
-    _sm_base64 = __sm_stringTable[1508];
+    _sm_base64 = __sm_stringTable[1509];
     _sm_expr75 = split(_sm_sig_2, &_sm_base64);
     _sm_expr76 = simse_spanOf(&_sm_expr75);
     _sm_for31 = iter(simse_addressOf(_sm_expr76));
@@ -72866,7 +73045,7 @@ void ns14_bpProvText(Str* _sm_out, Int cls) {
     *_sm_out = _sm_expr3;
     return;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/BorrowParams.kt
@@ -72962,12 +73141,12 @@ void ns14_bpInferResults(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* reads)
     L14:;
     ns14_bpProvText(&text, acc);
     _sm_expr14 = simse_spanOfStr(&text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]);
     if (_sm_expr1) goto L15;
     goto L16;
     L15:;
     _sm_base15 = fact->name;
-    simse_dict_insert(next, _sm_base15, __sm_stringTable[1540]);
+    simse_dict_insert(next, _sm_base15, __sm_stringTable[1541]);
     goto L3;
     L16:;
     _sm_base16 = fact->name;
@@ -72977,7 +73156,7 @@ void ns14_bpInferResults(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* reads)
     goto L18;
     L19:;
     _sm_expr14 = simse_spanOfStr(old);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]);
     if (_sm_expr1) goto L3;
     L18:;
     _sm_expr1 = old == nullptr;
@@ -73011,12 +73190,12 @@ void ns14_bpInferResults(List<ns14_BpPure>* facts, Dictionary<Str, Bool>* reads)
     joined = ns14_bpProvJoin(left, right);
     ns14_bpProvText(&joinedText, joined);
     _sm_expr14 = simse_spanOfStr(&joinedText);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]);
     if (_sm_expr1) goto L27;
     goto L28;
     L27:;
     _sm_base26 = fact->name;
-    simse_dict_insert(next, _sm_base26, __sm_stringTable[1540]);
+    simse_dict_insert(next, _sm_base26, __sm_stringTable[1541]);
     goto L3;
     L28:;
     _sm_base27 = fact->name;
@@ -73452,7 +73631,7 @@ Bool ns14_slotsSafe(ns14_BpFacts* self, ns3_AstXmlNode* call, ns3_AstXmlNode* ca
     L1:;
     first = 1;
     L2:;
-    _sm_base2 = __sm_stringTable[1508];
+    _sm_base2 = __sm_stringTable[1509];
     indexes = split(sig, &_sm_base2);
     _sm_expr3 = simse_spanOf(&indexes);
     _sm_for52 = iterValues(simse_addressOf(_sm_expr3));
@@ -73499,7 +73678,7 @@ Bool ns14_slotsSafe(ns14_BpFacts* self, ns3_AstXmlNode* call, ns3_AstXmlNode* ca
     _sm_expr4 = ns14_placeSafe(self, slot);
     if (_sm_expr4) goto L3;
     _sm_expr13 = simse_spanOfStr(simse_addressOf(self->placeRoot));
-    _sm_expr4 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]));
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]));
     if (_sm_expr4) goto L20;
     goto L18;
     L20:;
@@ -73886,7 +74065,7 @@ void ns14_bpWhy(Str* _sm_out, ns14_BpFacts* facts) {
     *_sm_out = __sm_stringTable[438];
     return;
     L4:;
-    _sm_base4 = __sm_stringTable[1438];
+    _sm_base4 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr3, simse_addressOf(facts->blocked), &_sm_base4);
     _sm_expr4.resize(6 + _sm_expr3.size());
     __sm_catP = simse_str_data(&_sm_expr4);
@@ -73901,7 +74080,7 @@ void ns14_bpNames(Str* _sm_out, Dictionary<Str, Bool>* names) {
     Str _sm_base3, _sm_expr1;
     List<Str> keys;
     keys = simse_dict_keys((*names));
-    _sm_base3 = __sm_stringTable[1438];
+    _sm_base3 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr1, &keys, &_sm_base3);
     *_sm_out = _sm_expr1;
     return;
@@ -74026,7 +74205,7 @@ Bool ns14_bpClassDeep(ns3_AstXmlNode* decl, Dictionary<Str, ns3_AstXmlNode>* dec
     L4:;
     baseName = *(ns2_xmlAttr(current, ns3_AstNodeAttributeKind::Base));
     _sm_expr9 = simse_spanOfStr(&baseName);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr9), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr9), __sm_stringTable[1541]);
     if (_sm_expr1) goto L2;
     base = simse_dict_getPtr((*declsByName), baseName);
     _sm_expr1 = base == nullptr;
@@ -74144,7 +74323,7 @@ Bool ns14_bpLoopReadOnly(List<ns3_AstXmlNode>* body, Str* name) {
     _sm_base2 = &ns14_bpTrustedNames;
     _sm_base3 = &ns14_bpKnownTypes;
     _sm_base4 = &ns14_bpWritesNames;
-    facts = ns14_BpFacts{false, false, false, _sm_base1, _sm_base2, _sm_base3, _sm_base4, _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, __sm_stringTable[1540], _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, false};
+    facts = ns14_BpFacts{false, false, false, _sm_base1, _sm_base2, _sm_base3, _sm_base4, _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, __sm_stringTable[1541], _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, false};
     _sm_expr9 = simse_spanOf(body);
     _sm_for62 = iter(simse_addressOf(_sm_expr9));
     ns3_AstXmlNode* stmt;
@@ -74456,7 +74635,7 @@ void ns14_bpSpanWalk(ns3_AstXmlNode* node, Str* root, ns14_BpSpan* facts) {
     first = 1;
     L40:;
     rootSafe = true;
-    _sm_base21 = __sm_stringTable[1508];
+    _sm_base21 = __sm_stringTable[1509];
     _sm_expr48 = split(sig, &_sm_base21);
     _sm_expr49 = simse_spanOf(&_sm_expr48);
     _sm_for64 = iterValues(simse_addressOf(_sm_expr49));
@@ -74801,7 +74980,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     _sm_expr11 = Dictionary<Str, Int>();
     _sm_expr12 = ns14_bpHasReceiver(decl, method);
     _sm_base3 = &ns14_bpWritesNames;
-    facts = ns14_BpFacts{false, false, false, statics, reads, types, _sm_base3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, __sm_stringTable[1540], _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, _sm_expr12};
+    facts = ns14_BpFacts{false, false, false, statics, reads, types, _sm_base3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, __sm_stringTable[1541], _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, _sm_expr12};
     _sm_expr13 = simse_spanOf(simse_addressOf(body->Children));
     _sm_for69 = iter(simse_addressOf(_sm_expr13));
     ns3_AstXmlNode* stmt;
@@ -74883,7 +75062,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     if (_sm_expr2) goto L26;
     goto L50;
     L26:;
-    refused = __sm_stringTable[1540];
+    refused = __sm_stringTable[1541];
     _sm_expr33 = simse_spanOf(&params);
     _sm_for71 = iter(simse_addressOf(_sm_expr33));
     L29:;
@@ -74897,7 +75076,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     _sm_expr2 = ns14_bpHeavy(_sm_expr37, types);
     _sm_expr39 = !_sm_expr2;
     if (_sm_expr39) goto L29;
-    why = __sm_stringTable[1540];
+    why = __sm_stringTable[1541];
     _sm_base26 = simse_addressOf(facts.written);
     _sm_expr2 = simse_dict_has((*_sm_base26), paramName);
     if (_sm_expr2) goto L35;
@@ -74911,7 +75090,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     goto L38;
     L37:;
     _sm_expr23 = simse_spanOfStr(&why);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L39;
     goto L40;
     L39:;
@@ -74931,7 +75110,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     goto L42;
     L41:;
     _sm_expr23 = simse_spanOfStr(&why);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L43;
     goto L44;
     L43:;
@@ -74946,14 +75125,14 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     std::memcpy(__sm_catP, "captured", 8);
     L42:;
     _sm_expr23 = simse_spanOfStr(&why);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]);
     if (_sm_expr2) goto L45;
     goto L46;
     L45:;
     why = __sm_stringTable[1073];
     L46:;
     _sm_expr23 = simse_spanOfStr(&refused);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L47;
     goto L48;
     L47:;
@@ -74973,7 +75152,7 @@ void ns14_bpBorrowDecl(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* decl, Bool metho
     goto L29;
     L30:;
     _sm_expr23 = simse_spanOfStr(&refused);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1541]));
     if (_sm_expr2) goto L49;
     goto L50;
     L49:;
@@ -75774,7 +75953,7 @@ void ns14_cpLiteralKey(Str* _sm_out, ns3_AstXmlNode* arg) {
     *_sm_out = _sm_expr3;
     return;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/ConstParams.kt
@@ -75837,7 +76016,7 @@ void ns14_cpLiteralTypeName(Str* _sm_out, ns3_AstXmlNode* arg) {
     *_sm_out = __sm_stringTable[1282];
     return;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/ConstParams.kt
@@ -76143,7 +76322,7 @@ void ns14_cpUniformLiteral(Opt<Str>* _sm_out, List<ns14_ConstCallSite>* group, I
     Int k, _sm_expr3;
     ns14_cpLiteralKey(&first, simse_addressOf((*(simse_addressOf((simse_addressOf((*group)[0]))->args)))[index]));
     _sm_expr1 = simse_spanOfStr(&first);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -77084,7 +77263,7 @@ Bool ns14_epIsConstruct(ns3_AstXmlNode* callee, Dictionary<Str, Bool>* types) {
     goto L7;
     L9:;
     _sm_expr10 = simse_spanOfStr(&member);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1489]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1490]));
     if (_sm_expr2) goto L8;
     goto L7;
     L8:;
@@ -77240,7 +77419,7 @@ void ns14_call(ns14_EpScan* self, ns3_AstXmlNode* node) {
     goto L4;
     L3:;
     _sm_expr4 = -1;
-    ns14_walk(self, recv, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr4);
+    ns14_walk(self, recv, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr4);
     ns2_xmlChildren(&_sm_expr5, node, ns3_AstNodeKind::Arg);
     _sm_expr6 = simse_spanOf(&_sm_expr5);
     _sm_for3 = iter(simse_addressOf(_sm_expr6));
@@ -77248,7 +77427,7 @@ void ns14_call(ns14_EpScan* self, ns3_AstXmlNode* node) {
     _sm_expr2 = tryAdvance(&_sm_for3, &arg);
     if (!(_sm_expr2)) goto L6;
     _sm_expr8 = -1;
-    ns14_walk(self, arg, ns14_EpCtx::Store, __sm_stringTable[1540], _sm_expr8);
+    ns14_walk(self, arg, ns14_EpCtx::Store, __sm_stringTable[1541], _sm_expr8);
     goto L5;
     L6:;
     return;
@@ -77298,7 +77477,7 @@ void ns14_call(ns14_EpScan* self, ns3_AstXmlNode* node) {
     _sm_expr2 = tryAdvance(&_sm_for5, &_sm_arg_3);
     if (!(_sm_expr2)) goto L17;
     _sm_expr23 = -1;
-    ns14_walk(self, _sm_arg_3, actx, __sm_stringTable[1540], _sm_expr23);
+    ns14_walk(self, _sm_arg_3, actx, __sm_stringTable[1541], _sm_expr23);
     goto L16;
     L17:;
     return;
@@ -77317,7 +77496,7 @@ void ns14_call(ns14_EpScan* self, ns3_AstXmlNode* node) {
     return;
     L10:;
     _sm_expr27 = -1;
-    ns14_walk(self, callee, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr27);
+    ns14_walk(self, callee, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr27);
     i = 0;
     ns2_xmlChildren(&_sm_expr28, node, ns3_AstNodeKind::Arg);
     _sm_expr29 = simse_spanOf(&_sm_expr28);
@@ -77374,7 +77553,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L7:;
     _sm_expr8 = ns2_xmlChildPtr(node, ns3_AstNodeKind::Operand);
     _sm_expr9 = -1;
-    ns14_walk(self, _sm_expr8, ns14_EpCtx::Addr, __sm_stringTable[1540], _sm_expr9);
+    ns14_walk(self, _sm_expr8, ns14_EpCtx::Addr, __sm_stringTable[1541], _sm_expr9);
     return;
     L8:;
     _sm_expr2 = ns3_AstNodeCategory::ExprDeref;
@@ -77384,7 +77563,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L9:;
     _sm_expr12 = ns2_xmlChildPtr(node, ns3_AstNodeKind::Operand);
     _sm_expr13 = -1;
-    ns14_walk(self, _sm_expr12, ns14_EpCtx::Addr, __sm_stringTable[1540], _sm_expr13);
+    ns14_walk(self, _sm_expr12, ns14_EpCtx::Addr, __sm_stringTable[1541], _sm_expr13);
     return;
     L10:;
     _sm_expr2 = ns3_AstNodeCategory::ExprMember;
@@ -77412,7 +77591,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L16:;
     _sm_expr23 = ns2_xmlChildPtr(node, ns3_AstNodeKind::Index);
     _sm_expr24 = -1;
-    ns14_walk(self, _sm_expr23, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr24);
+    ns14_walk(self, _sm_expr23, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr24);
     L17:;
     return;
     L12:;
@@ -77433,7 +77612,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     _sm_expr1 = tryAdvance(&_sm_for8, &child);
     if (!(_sm_expr1)) goto L23;
     _sm_expr33 = -1;
-    ns14_walk(self, child, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr33);
+    ns14_walk(self, child, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr33);
     goto L22;
     L23:;
     return;
@@ -77456,7 +77635,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L26:;
     _sm_expr40 = ns2_xmlChildPtr(node, ns3_AstNodeKind::Value);
     _sm_expr41 = -1;
-    ns14_walk(self, _sm_expr40, ns14_EpCtx::Escape, __sm_stringTable[1540], _sm_expr41);
+    ns14_walk(self, _sm_expr40, ns14_EpCtx::Escape, __sm_stringTable[1541], _sm_expr41);
     return;
     L27:;
     _sm_expr2 = ns3_AstNodeCategory::StmtVarDecl;
@@ -77474,7 +77653,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     ictx = ns14_EpCtx::Read;
     L32:;
     _sm_expr46 = -1;
-    ns14_walk(self, init, ictx, __sm_stringTable[1540], _sm_expr46);
+    ns14_walk(self, init, ictx, __sm_stringTable[1541], _sm_expr46);
     return;
     L30:;
     _sm_expr2 = ns3_AstNodeCategory::StmtAssign;
@@ -77495,14 +77674,14 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L36:;
     _sm_expr53 = ns2_xmlChildPtr(target, ns3_AstNodeKind::Receiver);
     _sm_expr54 = -1;
-    ns14_walk(self, _sm_expr53, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr54);
+    ns14_walk(self, _sm_expr53, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr54);
     _sm_expr2 = ns3_AstNodeCategory::ExprIndex;
     _sm_expr1 = tk == _sm_expr2;
     if (_sm_expr1) goto L39;
     goto L44;
     L39:;
     _sm_expr57 = ns2_xmlChildPtr(target, ns3_AstNodeKind::Index);
-    ns14_walk(self, _sm_expr57, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr54);
+    ns14_walk(self, _sm_expr57, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr54);
     goto L44;
     L37:;
     _sm_expr2 = ns3_AstNodeCategory::ExprDeref;
@@ -77512,14 +77691,14 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     L42:;
     _sm_expr61 = ns2_xmlChildPtr(target, ns3_AstNodeKind::Operand);
     _sm_expr62 = -1;
-    ns14_walk(self, _sm_expr61, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr62);
+    ns14_walk(self, _sm_expr61, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr62);
     goto L44;
     L43:;
     _sm_expr63 = -1;
-    ns14_walk(self, target, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr63);
+    ns14_walk(self, target, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr63);
     L44:;
     _sm_expr64 = -1;
-    ns14_walk(self, rhs, ns14_EpCtx::Store, __sm_stringTable[1540], _sm_expr64);
+    ns14_walk(self, rhs, ns14_EpCtx::Store, __sm_stringTable[1541], _sm_expr64);
     return;
     L35:;
     _sm_expr65 = simse_spanOf(simse_addressOf(node->Children));
@@ -77529,7 +77708,7 @@ void ns14_walk(ns14_EpScan* self, ns3_AstXmlNode* node, ns14_EpCtx ctx, Str call
     _sm_expr1 = tryAdvance(&_sm_for9, &_sm_child_2);
     if (!(_sm_expr1)) goto L46;
     _sm_expr67 = -1;
-    ns14_walk(self, _sm_child_2, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr67);
+    ns14_walk(self, _sm_child_2, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr67);
     goto L45;
     L46:;
 }
@@ -77721,7 +77900,7 @@ void ns14_epPreScanDecls(List<ns14_EpDecl>* decls, Dictionary<Str, Bool>* types)
     _sm_expr2 = tryAdvance(&_sm_for14, &stmt);
     if (!(_sm_expr2)) goto L9;
     _sm_expr12 = -1;
-    ns14_walk(simse_addressOf(scan), stmt, ns14_EpCtx::Read, __sm_stringTable[1540], _sm_expr12);
+    ns14_walk(simse_addressOf(scan), stmt, ns14_EpCtx::Read, __sm_stringTable[1541], _sm_expr12);
     goto L8;
     L9:;
     _sm_base16 = scan.escapes;
@@ -78804,12 +78983,12 @@ Bool ns14_fmIsZeroText(Str* text) {
     _sm_expr1 = simse_lenOf(body);
     _sm_expr2 = _sm_expr1 == 0;
     if (_sm_expr2) goto L5;
-    _sm_base2 = __sm_stringTable[1534];
+    _sm_base2 = __sm_stringTable[1535];
     _sm_expr1 = find(simse_addressOf(body), &_sm_base2);
     _sm_expr12 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr12;
     if (_sm_expr2) goto L5;
-    _sm_base4 = __sm_stringTable[1521];
+    _sm_base4 = __sm_stringTable[1522];
     _sm_expr1 = find(simse_addressOf(body), &_sm_base4);
     _sm_expr12 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr12;
@@ -78818,10 +78997,10 @@ Bool ns14_fmIsZeroText(Str* text) {
     L5:;
     return false;
     L6:;
-    _sm_base6 = __sm_stringTable[1510];
+    _sm_base6 = __sm_stringTable[1511];
     dot = find(simse_addressOf(body), &_sm_base6);
     intPart = body;
-    fracPart = __sm_stringTable[1540];
+    fracPart = __sm_stringTable[1541];
     _sm_expr1 = -1;
     _sm_expr2 = dot != _sm_expr1;
     if (_sm_expr2) goto L9;
@@ -78851,12 +79030,12 @@ Bool ns14_fmIsOneText(Str* text) {
     _sm_expr1 = simse_lenOf((*text));
     _sm_expr2 = _sm_expr1 == 0;
     if (_sm_expr2) goto L1;
-    _sm_base2 = __sm_stringTable[1534];
+    _sm_base2 = __sm_stringTable[1535];
     _sm_expr1 = find(text, &_sm_base2);
     _sm_expr4 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr4;
     if (_sm_expr2) goto L1;
-    _sm_base4 = __sm_stringTable[1521];
+    _sm_base4 = __sm_stringTable[1522];
     _sm_expr1 = find(text, &_sm_base4);
     _sm_expr4 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr4;
@@ -78865,10 +79044,10 @@ Bool ns14_fmIsOneText(Str* text) {
     L1:;
     return false;
     L2:;
-    _sm_base6 = __sm_stringTable[1510];
+    _sm_base6 = __sm_stringTable[1511];
     dot = find(text, &_sm_base6);
     intPart = *(text);
-    fracPart = __sm_stringTable[1540];
+    fracPart = __sm_stringTable[1541];
     _sm_expr1 = -1;
     _sm_expr2 = dot != _sm_expr1;
     if (_sm_expr2) goto L5;
@@ -78882,7 +79061,7 @@ Bool ns14_fmIsOneText(Str* text) {
     fracPart = substr(text, _sm_expr11, _sm_expr14);
     L6:;
     _sm_expr16 = simse_spanOfStr(&intPart);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1513]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1514]);
     _sm_expr15 = _sm_expr2;
     if (!(_sm_expr15)) goto _sm_sc1;
     _sm_expr2 = ns14_fmAllZeros(&fracPart);
@@ -78896,7 +79075,7 @@ void ns14_fmZeroAsFloat(Str* _sm_out, Str* text) {
     Int _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
     Char _sm_expr6;
-    _sm_base2 = __sm_stringTable[1510];
+    _sm_base2 = __sm_stringTable[1511];
     _sm_expr1 = find(text, &_sm_base2);
     _sm_expr2 = -1;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
@@ -78940,7 +79119,7 @@ void ns14_fmLiteralText(Str* _sm_out, ns3_AstXmlNode* e) {
     *_sm_out = *(_sm_expr5);
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/FoldMath.kt
@@ -78984,29 +79163,29 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     _sm_expr1 = simse_lenOf((*text));
     _sm_expr2 = _sm_expr1 == 0;
     if (_sm_expr2) goto L1;
-    _sm_base2 = __sm_stringTable[1534];
+    _sm_base2 = __sm_stringTable[1535];
     _sm_expr1 = find(text, &_sm_base2);
     _sm_expr4 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr4;
     if (_sm_expr2) goto L1;
-    _sm_base4 = __sm_stringTable[1521];
+    _sm_base4 = __sm_stringTable[1522];
     _sm_expr1 = find(text, &_sm_base4);
     _sm_expr4 = -1;
     _sm_expr2 = _sm_expr1 != _sm_expr4;
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
-    sign = __sm_stringTable[1540];
+    sign = __sm_stringTable[1541];
     body = *(text);
     _sm_expr9 = body[0];
     _sm_expr2 = _sm_expr9 == '-';
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    sign = __sm_stringTable[1509];
+    sign = __sm_stringTable[1510];
     _sm_expr1 = simse_lenOf(body);
     _sm_expr12 = _sm_expr1 - 1;
     body = substr(simse_addressOf(body), 1, _sm_expr12);
@@ -79021,10 +79200,10 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     _sm_expr16 = _sm_expr1 - 1;
     body = substr(simse_addressOf(body), 1, _sm_expr16);
     L9:;
-    _sm_base6 = __sm_stringTable[1510];
+    _sm_base6 = __sm_stringTable[1511];
     dot = find(simse_addressOf(body), &_sm_base6);
     intPart = body;
-    fracPart = __sm_stringTable[1540];
+    fracPart = __sm_stringTable[1541];
     _sm_expr1 = -1;
     _sm_expr2 = dot != _sm_expr1;
     if (_sm_expr2) goto L10;
@@ -79049,7 +79228,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     _sm_expr2 = ns14_fmAllDigits(&fracPart);
     if (_sm_expr2) goto L13;
     L12:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L13:;
     _sm_expr2 = ns14_fmAllZeros(&fracPart);
@@ -79062,7 +79241,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     if (_sm_expr29) goto L18;
     goto L19;
     L18:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L19:;
     v = simse_optValue(simse_addressOf(parsed));
@@ -79070,7 +79249,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L20;
     goto L21;
     L20:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L21:;
     _sm_k_2 = 0;
@@ -79097,7 +79276,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L26;
     goto L27;
     L26:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L27:;
     _sm_expr2 = _sm_k_2 == 0;
@@ -79122,7 +79301,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     goto L31;
     L32:;
     digits = toString(simse_addressOf(p));
-    frac = __sm_stringTable[1540];
+    frac = __sm_stringTable[1541];
     _sm_expr1 = simse_lenOf(digits);
     z = _sm_k_2 - _sm_expr1;
     L33:;
@@ -79165,7 +79344,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     if (_sm_expr2) goto L35;
     goto L36;
     L35:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L36:;
     f = 5;
@@ -79205,7 +79384,7 @@ void ns14_fmPow2Reciprocal(Str* _sm_out, Str* text) {
     k = k + 1;
     goto L39;
     L40:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/FoldMath.kt
@@ -79226,7 +79405,7 @@ void ns14_fmGeneratorSymbol(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     args = *(ns2_xmlAttr(decl, ns3_AstNodeAttributeKind::GeneratorArgs));
@@ -79235,7 +79414,7 @@ void ns14_fmGeneratorSymbol(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     want = 1;
@@ -79278,7 +79457,7 @@ void ns14_fmGeneratorSymbol(Str* _sm_out, ns3_AstXmlNode* decl) {
     i = i + 1;
     goto L8;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/FoldMath.kt
@@ -79403,7 +79582,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     L8:;
     ns14_fmLiteralText(&text, simse_addressOf(args[0]));
     _sm_expr11 = simse_spanOfStr(&text);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L12;
     goto L11;
     L12:;
@@ -79444,7 +79623,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     answer = __sm_stringTable[1365];
     L19:;
     _sm_expr11 = simse_spanOfStr(&_sm_text_2);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L22;
     goto L21;
     L22:;
@@ -79473,7 +79652,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     L25:;
     ns14_fmLiteralText(&_sm_text_3, simse_addressOf(args[0]));
     _sm_expr11 = simse_spanOfStr(&_sm_text_3);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L27;
     goto L32;
     L27:;
@@ -79555,7 +79734,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     L43:;
     ns14_fmLiteralText(&exponent, simse_addressOf(args[1]));
     _sm_expr11 = simse_spanOfStr(&exponent);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L47;
     goto L46;
     L47:;
@@ -79571,7 +79750,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     return;
     L46:;
     _sm_expr11 = simse_spanOfStr(&exponent);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L51;
     goto L49;
     L51:;
@@ -79592,7 +79771,7 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     L49:;
     ns14_fmLiteralText(&base, simse_addressOf(args[0]));
     _sm_expr11 = simse_spanOfStr(&base);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L54;
     goto L53;
     L54:;
@@ -79624,12 +79803,12 @@ void ns14_fmFoldCallAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, Dictionary<St
     ns14_fmLiteralText(&yText, simse_addressOf(args[0]));
     ns14_fmLiteralText(&xText, simse_addressOf(args[1]));
     _sm_expr11 = simse_spanOfStr(&yText);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L63;
     goto L60;
     L63:;
     _sm_expr11 = simse_spanOfStr(&xText);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L62;
     goto L60;
     L62:;
@@ -79684,7 +79863,7 @@ void ns14_fmFoldDivAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, ns14_FmState* 
     L2:;
     _sm_expr5 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op);
     _sm_base2 = *(_sm_expr5);
-    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1511]));
+    _sm_expr3 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1512]));
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -79706,7 +79885,7 @@ void ns14_fmFoldDivAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, ns14_FmState* 
     _sm_expr12 = ns2_xmlAttr(rhs, ns3_AstNodeAttributeKind::Text);
     ns14_fmPow2Reciprocal(&reciprocal, _sm_expr12);
     _sm_expr13 = simse_spanOfStr(&reciprocal);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]);
     if (_sm_expr3) goto L7;
     goto L8;
     L7:;
@@ -79727,7 +79906,7 @@ void ns14_fmFoldDivAt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, ns14_FmState* 
     if (_sm_expr3) goto L11;
     goto L12;
     L11:;
-    _sm_expr21 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1506]};
+    _sm_expr21 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1507]};
     simse_list_append(attrs, _sm_expr21);
     goto L9;
     L12:;
@@ -79956,13 +80135,13 @@ void ns14_advance(ns10_Token* _sm_out, ns14_Parser* self) {
     L2:;
     _sm_base6 = simse_addressOf(token.text);
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1504]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1505]);
     if (_sm_expr2) goto L3;
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1528]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1529]);
     if (_sm_expr2) goto L3;
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1537]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1538]);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -79974,13 +80153,13 @@ void ns14_advance(ns10_Token* _sm_out, ns14_Parser* self) {
     goto L13;
     L4:;
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1505]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1506]);
     if (_sm_expr2) goto L8;
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1529]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1530]);
     if (_sm_expr2) goto L8;
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1539]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]);
     if (_sm_expr2) goto L8;
     goto L13;
     L8:;
@@ -80160,13 +80339,13 @@ Bool ns14_expectText(ns14_Parser* self, Str* text) {
     return true;
     L2:;
     _sm_expr2 = simse_spanOfStr(text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1505]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1506]);
     if (_sm_expr1) goto L5;
     _sm_expr2 = simse_spanOfStr(text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1529]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1530]);
     if (_sm_expr1) goto L5;
     _sm_expr2 = simse_spanOfStr(text);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1539]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]);
     if (_sm_expr1) goto L5;
     goto L4;
     L5:;
@@ -80257,7 +80436,7 @@ void ns14_expectName(Str* _sm_out, ns14_Parser* self) {
     _sm_base11 = __sm_stringTable[713];
     ns4_diagHint(&_sm_expr8, &_sm_base11, &found);
     ns14_setError(self, _sm_expr7, &_sm_expr8);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Parser.kt
@@ -80277,11 +80456,11 @@ Bool ns14_checkGenericCloser(ns14_Parser* self) {
     ns14_peek(&_sm_expr3, self, 0);
     text = _sm_expr3.text;
     _sm_expr5 = simse_spanOfStr(&text);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1518]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1519]);
     _sm_expr4 = _sm_expr2;
     if (_sm_expr4) goto _sm_sc1;
     _sm_expr5 = simse_spanOfStr(&text);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1459]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr5), __sm_stringTable[1460]);
     _sm_expr4 = _sm_expr2;
     _sm_sc1:;
     return _sm_expr4;
@@ -80299,14 +80478,14 @@ Bool ns14_matchGenericCloser(ns14_Parser* self) {
     self->pendingClosers = self->pendingClosers - 1;
     return true;
     L2:;
-    _sm_base4 = __sm_stringTable[1518];
+    _sm_base4 = __sm_stringTable[1519];
     _sm_expr2 = ns14_matchText(self, &_sm_base4);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
     return true;
     L4:;
-    _sm_base6 = __sm_stringTable[1459];
+    _sm_base6 = __sm_stringTable[1460];
     _sm_expr2 = ns14_matchText(self, &_sm_base6);
     if (_sm_expr2) goto L5;
     goto L6;
@@ -80334,7 +80513,7 @@ void ns14_skipSeparators(ns14_Parser* self) {
     L1:;
     _sm_expr1 = ns14_checkKind(self, ns10_TokenKind::EndOfLine);
     if (_sm_expr1) goto L3;
-    _sm_base3 = __sm_stringTable[1515];
+    _sm_base3 = __sm_stringTable[1516];
     _sm_expr1 = ns14_checkText(self, &_sm_base3);
     if (_sm_expr1) goto L3;
     goto L2;
@@ -80353,10 +80532,10 @@ void ns14_skipFieldSeparators(ns14_Parser* self) {
     L1:;
     _sm_expr1 = ns14_checkKind(self, ns10_TokenKind::EndOfLine);
     if (_sm_expr1) goto L3;
-    _sm_base3 = __sm_stringTable[1515];
+    _sm_base3 = __sm_stringTable[1516];
     _sm_expr1 = ns14_checkText(self, &_sm_base3);
     if (_sm_expr1) goto L3;
-    _sm_base5 = __sm_stringTable[1508];
+    _sm_base5 = __sm_stringTable[1509];
     _sm_expr1 = ns14_checkText(self, &_sm_base5);
     if (_sm_expr1) goto L3;
     goto L2;
@@ -80391,11 +80570,11 @@ Bool ns14_atStmtEnd(ns14_Parser* self) {
     _sm_expr2 = ns14_atEnd(self);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base3 = __sm_stringTable[1515];
+    _sm_base3 = __sm_stringTable[1516];
     _sm_expr2 = ns14_checkText(self, &_sm_base3);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base5 = __sm_stringTable[1539];
+    _sm_base5 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base5);
     _sm_expr1 = _sm_expr2;
     _sm_sc1:;
@@ -80426,22 +80605,22 @@ Bool ns14_isStringCompareOp(ns14_Parser* self, Str* op) {
     Span<Char> _sm_expr2;
     Bool _sm_expr3, _sm_expr1;
     _sm_expr2 = simse_spanOfStr(op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1457]);
-    _sm_expr1 = _sm_expr3;
-    if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1425]);
-    _sm_expr1 = _sm_expr3;
-    if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1516]);
-    _sm_expr1 = _sm_expr3;
-    if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1455]);
-    _sm_expr1 = _sm_expr3;
-    if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1518]);
-    _sm_expr1 = _sm_expr3;
-    if (_sm_expr1) goto _sm_sc1;
     _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1458]);
+    _sm_expr1 = _sm_expr3;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1426]);
+    _sm_expr1 = _sm_expr3;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1517]);
+    _sm_expr1 = _sm_expr3;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1456]);
+    _sm_expr1 = _sm_expr3;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1519]);
+    _sm_expr1 = _sm_expr3;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1459]);
     _sm_expr1 = _sm_expr3;
     _sm_sc1:;
     return _sm_expr1;
@@ -80525,7 +80704,7 @@ void ns14_parseModule(Res<ns3_AstXmlNode>* _sm_out, Span<ns10_Token> cursor, Str
     _sm_expr3 = ns3_AstXmlNode{ns3_AstNodeKind::None, ns3_AstNodeCategory::None, _sm_expr1, _sm_expr2};
     _sm_expr4 = List<ns14_OpenBracket>();
     _sm_base3 = *(fileName);
-    parser = ns14_Parser{cursor, false, __sm_stringTable[1540], _sm_base3, 1, 0, _sm_expr3, 0, _sm_expr4};
+    parser = ns14_Parser{cursor, false, __sm_stringTable[1541], _sm_base3, 1, 0, _sm_expr3, 0, _sm_expr4};
     ns14_parseRoot(&root, simse_addressOf(parser));
     _sm_expr5 = parser.failed;
     if (_sm_expr5) goto L1;
@@ -80568,10 +80747,10 @@ void ns14_parseModule(Res<ns3_AstXmlNode>* _sm_out, List<ns10_Token>* tokens, St
     L3:;
     _sm_base2 = simse_addressOf(token.text);
     _sm_expr6 = simse_spanOfStr(_sm_base2);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1504]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1505]);
     if (_sm_expr2) goto L5;
     _sm_expr6 = simse_spanOfStr(_sm_base2);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1528]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1529]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -80579,10 +80758,10 @@ void ns14_parseModule(Res<ns3_AstXmlNode>* _sm_out, List<ns10_Token>* tokens, St
     goto L13;
     L6:;
     _sm_expr6 = simse_spanOfStr(_sm_base2);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1505]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1506]);
     if (_sm_expr2) goto L9;
     _sm_expr6 = simse_spanOfStr(_sm_base2);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1529]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1530]);
     if (_sm_expr2) goto L9;
     goto L13;
     L9:;
@@ -80626,7 +80805,7 @@ void ns14_parseModule(Res<ns3_AstXmlNode>* _sm_out, List<ns10_Token>* tokens, St
     _sm_expr28 = _sm_expr25 - 1;
     eofPos = (simse_addressOf(toks[_sm_expr28]))->pos;
     L21:;
-    _sm_expr29 = ns10_Token{__sm_stringTable[1540], ns10_TokenKind::Eof, eofPos};
+    _sm_expr29 = ns10_Token{__sm_stringTable[1541], ns10_TokenKind::Eof, eofPos};
     simse_list_append(toks, _sm_expr29);
     _sm_expr30 = simse_spanOf(&toks);
     ns14_parseModule(&_sm_expr31, _sm_expr30, fileName);
@@ -80646,7 +80825,7 @@ void ns14_parseRoot(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     Array<ns3_AstXmlNode> _sm_expr12;
     List<ns3_AstXmlNode> imports, decls;
     ns14_skipSeparators(self);
-    packageName = __sm_stringTable[1540];
+    packageName = __sm_stringTable[1541];
     _sm_base2 = __sm_stringTable[1067];
     _sm_expr1 = ns14_checkText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
@@ -80669,7 +80848,7 @@ void ns14_parseRoot(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     if (_sm_expr2) goto L3;
     goto L6;
     L3:;
-    _sm_base6 = __sm_stringTable[1510];
+    _sm_base6 = __sm_stringTable[1511];
     _sm_expr1 = ns14_matchText(self, &_sm_base6);
     if (!(_sm_expr1)) goto L6;
     ns14_expectName(&next, self);
@@ -80684,8 +80863,8 @@ void ns14_parseRoot(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     goto L3;
     L6:;
     ns14_skipSeparators(self);
-    _sm_expr9 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Line, __sm_stringTable[1513]};
-    _sm_expr10 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Column, __sm_stringTable[1513]};
+    _sm_expr9 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Line, __sm_stringTable[1514]};
+    _sm_expr10 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Column, __sm_stringTable[1514]};
     _sm_expr11 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Package, packageName};
     attrs = List<ns3_AstNodeAttribute>{_sm_expr9, _sm_expr10, _sm_expr11};
     _sm_expr12 = Array<ns3_AstXmlNode>();
@@ -80756,7 +80935,7 @@ void ns14_parseImport(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    _sm_base2 = __sm_stringTable[1510];
+    _sm_base2 = __sm_stringTable[1511];
     _sm_expr2 = ns14_matchText(self, &_sm_base2);
     if (!(_sm_expr2)) goto L4;
     ns14_expectName(&next, self);
@@ -80863,7 +81042,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret115, self);
     }
     _sm_expr18 = List<Str>();
-    _sm_base4 = __sm_stringTable[1540];
+    _sm_base4 = __sm_stringTable[1541];
     _sm_base3 = &_sm_base4;
     _sm_base5 = &_sm_expr18;
     ns14_parseFunction(&_sm_expr2, self, _sm_base3, _sm_base5, true, false, false, false);
@@ -80910,7 +81089,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret154, self);
     }
     _sm_expr31 = List<Str>();
-    _sm_base9 = __sm_stringTable[1540];
+    _sm_base9 = __sm_stringTable[1541];
     _sm_base8 = &_sm_base9;
     _sm_base10 = &_sm_expr31;
     ns14_parseFunction(&_sm_expr2, self, _sm_base8, _sm_base10, false, true, false, false);
@@ -80957,7 +81136,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret193, self);
     }
     _sm_expr44 = List<Str>();
-    _sm_base14 = __sm_stringTable[1540];
+    _sm_base14 = __sm_stringTable[1541];
     _sm_base13 = &_sm_base14;
     _sm_base15 = &_sm_expr44;
     ns14_parseFunction(&_sm_expr2, self, _sm_base13, _sm_base15, false, false, true, false);
@@ -80985,7 +81164,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret214, self);
     }
     _sm_expr52 = List<Str>();
-    _sm_base17 = __sm_stringTable[1540];
+    _sm_base17 = __sm_stringTable[1541];
     _sm_base16 = &_sm_base17;
     _sm_base18 = &_sm_expr52;
     ns14_parseFunction(&_sm_expr2, self, _sm_base16, _sm_base18, false, false, true, true);
@@ -81032,7 +81211,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret253, self);
     }
     _sm_expr65 = List<Str>();
-    _sm_base22 = __sm_stringTable[1540];
+    _sm_base22 = __sm_stringTable[1541];
     _sm_base21 = &_sm_base22;
     _sm_base23 = &_sm_expr65;
     ns14_parseFunction(&_sm_expr2, self, _sm_base21, _sm_base23, false, false, false, true);
@@ -81187,7 +81366,7 @@ void ns14_parseDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     goto L75;
     L74:;
     _sm_expr109 = List<Str>();
-    _sm_base35 = __sm_stringTable[1540];
+    _sm_base35 = __sm_stringTable[1541];
     _sm_base34 = &_sm_base35;
     _sm_base36 = &_sm_expr109;
     ns14_parseFunction(&_sm_expr2, self, _sm_base34, _sm_base36, false, false, false, false);
@@ -81233,14 +81412,14 @@ void ns14_parseAttributedDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Bool p
     attrName = substr(simse_addressOf(attrText), 1, _sm_expr6);
     L2:;
     args = List<Str>();
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr2 = ns14_matchText(self, &_sm_base2);
     if (_sm_expr2) goto L4;
     goto L17;
     L4:;
     ns14_skipNewlines(self);
     L6:;
-    _sm_base4 = __sm_stringTable[1505];
+    _sm_base4 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr2) goto L7;
     _sm_expr2 = ns14_atEnd(self);
@@ -81262,14 +81441,14 @@ void ns14_parseAttributedDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Bool p
     ns14_stringTokenText(&_sm_expr14, self, argText);
     simse_list_append(args, _sm_expr14);
     ns14_skipNewlines(self);
-    _sm_base11 = __sm_stringTable[1508];
+    _sm_base11 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base11);
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L7;
     ns14_skipNewlines(self);
     goto L6;
     L7:;
-    _sm_base13 = __sm_stringTable[1505];
+    _sm_base13 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base13);
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L16;
@@ -81487,7 +81666,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns10_Token _sm_sret111;
         ns14_advance(&_sm_sret111, self);
     }
-    protocolName = __sm_stringTable[1540];
+    protocolName = __sm_stringTable[1541];
     _sm_expr2 = ns14_checkKind(self, ns10_TokenKind::Identifier);
     if (_sm_expr2) goto L3;
     goto L2;
@@ -81517,12 +81696,12 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     L8:;
     ns14_peek(&_sm_expr1, self, 1);
     _sm_expr4 = _sm_expr1.text;
-    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr4))), __sm_stringTable[1510]));
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr4))), __sm_stringTable[1511]));
     if (_sm_expr2) goto L6;
     goto L7;
     L6:;
     _sm_expr14 = simse_spanOfStr(&protocolName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]));
     if (_sm_expr2) goto L9;
     goto L10;
     L9:;
@@ -81536,7 +81715,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     protocolName = _sm_expr1.text;
     L7:;
     typeParams = List<Str>();
-    _sm_base9 = __sm_stringTable[1516];
+    _sm_base9 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base9);
     if (_sm_expr2) goto L11;
     goto L14;
@@ -81570,7 +81749,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr9;
     return;
     L18:;
-    _sm_base14 = __sm_stringTable[1510];
+    _sm_base14 = __sm_stringTable[1511];
     _sm_expr2 = ns14_expectText(self, &_sm_base14);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L19;
@@ -81589,7 +81768,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr9;
     return;
     L22:;
-    _sm_base16 = __sm_stringTable[1516];
+    _sm_base16 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base16);
     if (_sm_expr2) goto L23;
     goto L28;
@@ -81618,7 +81797,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     simse_list_append(typeParams, _sm_base19);
     goto L27;
     L28:;
-    _sm_base21 = __sm_stringTable[1504];
+    _sm_base21 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base21);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L31;
@@ -81631,7 +81810,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     ns14_skipNewlines(self);
     params = List<ns3_AstXmlNode>();
     L33:;
-    _sm_base23 = __sm_stringTable[1505];
+    _sm_base23 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base23);
     if (_sm_expr2) goto L34;
     _sm_expr2 = ns14_atEnd(self);
@@ -81650,7 +81829,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L36:;
     ns14_emptyNode(&paramType, self);
-    _sm_base25 = __sm_stringTable[1514];
+    _sm_base25 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base25);
     if (_sm_expr2) goto L37;
     goto L40;
@@ -81683,14 +81862,14 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     L42:;
     simse_list_append(params, pnode);
     ns14_skipNewlines(self);
-    _sm_base36 = __sm_stringTable[1508];
+    _sm_base36 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base36);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L34;
     ns14_skipNewlines(self);
     goto L33;
     L34:;
-    _sm_base38 = __sm_stringTable[1505];
+    _sm_base38 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base38);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L48;
@@ -81701,7 +81880,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L49:;
     ns14_emptyNode(&returnType, self);
-    _sm_base40 = __sm_stringTable[1514];
+    _sm_base40 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base40);
     if (_sm_expr2) goto L50;
     goto L53;
@@ -81715,7 +81894,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr9;
     return;
     L53:;
-    _sm_base43 = __sm_stringTable[1537];
+    _sm_base43 = __sm_stringTable[1538];
     _sm_expr2 = ns14_checkText(self, &_sm_base43);
     if (_sm_expr2) goto L54;
     goto L55;
@@ -81727,7 +81906,7 @@ void ns14_parseProtocol(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L55:;
     _sm_expr14 = simse_spanOfStr(&protocolName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]);
     if (_sm_expr2) goto L56;
     goto L57;
     L56:;
@@ -81781,7 +81960,7 @@ void ns14_attachTypeAttribute(ns14_Parser* self, ns3_AstXmlNode* node, Str attrN
     Int _sm_expr1;
     Bool _sm_expr2;
     ns3_AstNodeAttribute _sm_expr3, _sm_expr4, _sm_expr5;
-    generatorName = __sm_stringTable[1540];
+    generatorName = __sm_stringTable[1541];
     _sm_expr1 = simse_lenOf((*args));
     _sm_expr2 = _sm_expr1 > 0;
     if (_sm_expr2) goto L1;
@@ -81838,7 +82017,7 @@ void ns14_parseStaticVar(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr5;
     return;
     L6:;
-    _sm_base6 = __sm_stringTable[1514];
+    _sm_base6 = __sm_stringTable[1515];
     _sm_expr2 = ns14_expectText(self, &_sm_base6);
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L7;
@@ -81858,7 +82037,7 @@ void ns14_parseStaticVar(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L10:;
     ns14_emptyExpr(&init, self);
-    _sm_base9 = __sm_stringTable[1517];
+    _sm_base9 = __sm_stringTable[1518];
     _sm_expr2 = ns14_matchText(self, &_sm_base9);
     if (_sm_expr2) goto L11;
     goto L14;
@@ -81901,23 +82080,23 @@ void ns14_parseStaticVar(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
 void ns14_parseBaseName(Str* _sm_out, ns14_Parser* self) {
     Str _sm_base2, _sm_base4, _sm_base6, _sm_expr4;
     Bool _sm_expr1, _sm_expr2;
-    _sm_base2 = __sm_stringTable[1514];
+    _sm_base2 = __sm_stringTable[1515];
     _sm_expr1 = ns14_expectText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
-    _sm_base4 = __sm_stringTable[1516];
+    _sm_base4 = __sm_stringTable[1517];
     _sm_expr1 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     _sm_base6 = __sm_stringTable[262];
     ns14_fail(self, &_sm_base6);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     ns14_expectName(&_sm_expr4, self);
@@ -81969,7 +82148,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L4:;
     typeParams = List<Str>();
-    _sm_base4 = __sm_stringTable[1516];
+    _sm_base4 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr2) goto L5;
     goto L8;
@@ -81983,8 +82162,8 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr4;
     return;
     L8:;
-    baseName = __sm_stringTable[1540];
-    _sm_base6 = __sm_stringTable[1514];
+    baseName = __sm_stringTable[1541];
+    _sm_base6 = __sm_stringTable[1515];
     _sm_expr2 = ns14_checkText(self, &_sm_base6);
     if (_sm_expr2) goto L9;
     goto L12;
@@ -81999,14 +82178,14 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L12:;
     fields = List<ns3_AstXmlNode>();
-    _sm_base8 = __sm_stringTable[1504];
+    _sm_base8 = __sm_stringTable[1505];
     _sm_expr2 = ns14_matchText(self, &_sm_base8);
     if (_sm_expr2) goto L13;
     goto L35;
     L13:;
     ns14_skipFieldSeparators(self);
     L15:;
-    _sm_base10 = __sm_stringTable[1505];
+    _sm_base10 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base10);
     if (_sm_expr2) goto L16;
     _sm_expr2 = ns14_atEnd(self);
@@ -82048,7 +82227,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L24:;
     ns14_emptyNode(&fieldType, self);
-    _sm_base18 = __sm_stringTable[1514];
+    _sm_base18 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base18);
     if (_sm_expr2) goto L25;
     goto L28;
@@ -82085,7 +82264,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     ns14_skipFieldSeparators(self);
     goto L15;
     L16:;
-    _sm_base30 = __sm_stringTable[1505];
+    _sm_base30 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base30);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L34;
@@ -82096,13 +82275,13 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L35:;
     ns14_skipNewlines(self);
-    _sm_base32 = __sm_stringTable[1514];
+    _sm_base32 = __sm_stringTable[1515];
     _sm_expr2 = ns14_checkText(self, &_sm_base32);
     if (_sm_expr2) goto L36;
     goto L41;
     L36:;
     _sm_expr41 = simse_spanOfStr(&baseName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr41), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr41), __sm_stringTable[1541]));
     if (_sm_expr2) goto L38;
     goto L39;
     L38:;
@@ -82123,7 +82302,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     L41:;
     methods = List<ns3_AstXmlNode>();
     ns14_skipNewlines(self);
-    _sm_base37 = __sm_stringTable[1537];
+    _sm_base37 = __sm_stringTable[1538];
     _sm_expr2 = ns14_checkText(self, &_sm_base37);
     if (_sm_expr2) goto L42;
     goto L54;
@@ -82134,7 +82313,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     }
     ns14_skipSeparators(self);
     L44:;
-    _sm_base39 = __sm_stringTable[1539];
+    _sm_base39 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base39);
     if (_sm_expr2) goto L45;
     _sm_expr2 = ns14_atEnd(self);
@@ -82167,7 +82346,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L49:;
     _sm_expr54 = List<Str>();
-    _sm_base47 = __sm_stringTable[1540];
+    _sm_base47 = __sm_stringTable[1541];
     _sm_base46 = &_sm_base47;
     _sm_base48 = &_sm_expr54;
     ns14_parseFunction(&_sm_expr55, self, _sm_base46, _sm_base48, false, false, false, isOperator);
@@ -82175,7 +82354,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     ns14_skipSeparators(self);
     goto L44;
     L45:;
-    _sm_base50 = __sm_stringTable[1539];
+    _sm_base50 = __sm_stringTable[1540];
     _sm_expr2 = ns14_expectText(self, &_sm_base50);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L53;
@@ -82189,7 +82368,7 @@ void ns14_parseDataClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     _sm_expr59 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, name};
     simse_list_append(attrs, _sm_expr59);
     _sm_expr41 = simse_spanOfStr(&baseName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr41), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr41), __sm_stringTable[1541]));
     if (_sm_expr2) goto L55;
     goto L56;
     L55:;
@@ -82254,7 +82433,7 @@ void ns14_parseUnionClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     generated = List<ns3_AstXmlNode>();
     _sm_expr6 = List<ns3_AstXmlNode>();
     _sm_base22 = __sm_stringTable[916];
-    _sm_base27 = __sm_stringTable[1540];
+    _sm_base27 = __sm_stringTable[1541];
     ns14_unionMethod(&_sm_expr7, self, &_sm_base22, &_sm_expr6, &tagType, &pos, &_sm_base27);
     simse_list_append(generated, _sm_expr7);
     checkParams = List<ns3_AstXmlNode>();
@@ -82263,17 +82442,17 @@ void ns14_parseUnionClass(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     ns14_unionParam(&_sm_expr9, self, &_sm_base32, &_sm_expr8, &pos);
     simse_list_append(checkParams, _sm_expr9);
     _sm_base36 = __sm_stringTable[989];
-    _sm_base41 = __sm_stringTable[1540];
+    _sm_base41 = __sm_stringTable[1541];
     ns14_unionMethod(&_sm_expr10, self, &_sm_base36, &checkParams, &boolType, &pos, &_sm_base41);
     simse_list_append(generated, _sm_expr10);
     _sm_expr11 = List<ns3_AstXmlNode>();
     _sm_base43 = __sm_stringTable[1076];
-    _sm_base48 = __sm_stringTable[1540];
+    _sm_base48 = __sm_stringTable[1541];
     ns14_unionMethod(&_sm_expr12, self, &_sm_base43, &_sm_expr11, &unitType, &pos, &_sm_base48);
     simse_list_append(generated, _sm_expr12);
     _sm_expr13 = List<ns3_AstXmlNode>();
     _sm_base50 = __sm_stringTable[809];
-    _sm_base55 = __sm_stringTable[1540];
+    _sm_base55 = __sm_stringTable[1541];
     ns14_unionMethod(&_sm_expr14, self, &_sm_base50, &_sm_expr13, &unitType, &pos, &_sm_base55);
     simse_list_append(generated, _sm_expr14);
     ns2_xmlChildren(&_sm_expr15, &node, ns3_AstNodeKind::Field);
@@ -82373,7 +82552,7 @@ void ns14_unionEnumMember(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* membe
     _sm_base2 = *(memberName);
     _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, _sm_base2};
     _sm_expr2 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::HasValue, __sm_stringTable[1229]};
-    _sm_expr3 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Value, __sm_stringTable[1512]};
+    _sm_expr3 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Value, __sm_stringTable[1513]};
     _sm_expr4 = toString((simse_addressOf(pos->line)));
     _sm_expr5 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Line, _sm_expr4};
     _sm_expr6 = toString((simse_addressOf(pos->column)));
@@ -82507,7 +82686,7 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L4:;
     typeParams = List<Str>();
-    _sm_base4 = __sm_stringTable[1516];
+    _sm_base4 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr2) goto L5;
     goto L8;
@@ -82521,7 +82700,7 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr4;
     return;
     L8:;
-    _sm_base6 = __sm_stringTable[1537];
+    _sm_base6 = __sm_stringTable[1538];
     _sm_expr2 = ns14_expectText(self, &_sm_base6);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L9;
@@ -82534,7 +82713,7 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     ns14_skipSeparators(self);
     members = List<ns3_AstXmlNode>();
     L11:;
-    _sm_base8 = __sm_stringTable[1539];
+    _sm_base8 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base8);
     if (_sm_expr2) goto L12;
     _sm_expr2 = ns14_atEnd(self);
@@ -82554,7 +82733,7 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     L14:;
     hasValue = false;
     memberValue = 0;
-    _sm_base10 = __sm_stringTable[1517];
+    _sm_base10 = __sm_stringTable[1518];
     _sm_expr2 = ns14_matchText(self, &_sm_base10);
     if (_sm_expr2) goto L15;
     goto L16;
@@ -82572,7 +82751,7 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     L18:;
     ns14_advance(&_sm_expr1, self);
     valueText = _sm_expr1.text;
-    _sm_base15 = __sm_stringTable[1510];
+    _sm_base15 = __sm_stringTable[1511];
     _sm_expr24 = find(simse_addressOf(valueText), &_sm_base15);
     _sm_expr25 = -1;
     _sm_expr2 = _sm_expr24 != _sm_expr25;
@@ -82608,12 +82787,12 @@ void ns14_parseEnum(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     _sm_expr39 = ns3_AstXmlNode{ns3_AstNodeKind::EnumMember, ns3_AstNodeCategory::None, mattrs, _sm_expr38};
     simse_list_append(members, _sm_expr39);
     ns14_skipSeparators(self);
-    _sm_base28 = __sm_stringTable[1508];
+    _sm_base28 = __sm_stringTable[1509];
     ns14_matchText(self, &_sm_base28);
     ns14_skipSeparators(self);
     goto L11;
     L12:;
-    _sm_base30 = __sm_stringTable[1539];
+    _sm_base30 = __sm_stringTable[1540];
     _sm_expr2 = ns14_expectText(self, &_sm_base30);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L26;
@@ -82663,7 +82842,7 @@ void ns14_parseTypeAlias(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L2:;
     typeParams = List<Str>();
-    _sm_base2 = __sm_stringTable[1516];
+    _sm_base2 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base2);
     if (_sm_expr2) goto L3;
     goto L6;
@@ -82677,7 +82856,7 @@ void ns14_parseTypeAlias(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr3;
     return;
     L6:;
-    _sm_base4 = __sm_stringTable[1517];
+    _sm_base4 = __sm_stringTable[1518];
     _sm_expr2 = ns14_expectText(self, &_sm_base4);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L7;
@@ -82714,7 +82893,7 @@ void ns14_parseTypeParams(List<Str>* _sm_out, ns14_Parser* self) {
     List<Str> out;
     Bool _sm_expr1, _sm_expr2;
     out = List<Str>();
-    _sm_base2 = __sm_stringTable[1516];
+    _sm_base2 = __sm_stringTable[1517];
     _sm_expr1 = ns14_expectText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -82741,7 +82920,7 @@ void ns14_parseTypeParams(List<Str>* _sm_out, ns14_Parser* self) {
     ns14_skipNewlines(self);
     _sm_expr1 = ns14_checkGenericCloser(self);
     if (_sm_expr1) goto L4;
-    _sm_base4 = __sm_stringTable[1508];
+    _sm_base4 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base4);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L4;
@@ -82825,7 +83004,7 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     goto L15;
     L17:;
     _sm_expr16 = simse_spanOfStr(&sugarCallee);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr16), __sm_stringTable[1541]));
     if (_sm_expr1) goto L16;
     goto L15;
     L16:;
@@ -82833,7 +83012,7 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     if (_sm_expr1) goto L14;
     goto L15;
     L14:;
-    _sm_base7 = __sm_stringTable[1444];
+    _sm_base7 = __sm_stringTable[1445];
     bp = ns14_binaryBindingPower(&_sm_base7);
     infixSugar = true;
     L15:;
@@ -82842,18 +83021,18 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     goto L19;
     L21:;
     _sm_expr16 = simse_spanOfStr(&op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1499]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1500]);
     if (_sm_expr1) goto L20;
     goto L19;
     L20:;
     ns14_peek(&_sm_expr3, self, 1);
     _sm_expr23 = _sm_expr3.text;
-    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr23))), __sm_stringTable[1483]);
+    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr23))), __sm_stringTable[1484]);
     if (_sm_expr1) goto L18;
     goto L19;
     L18:;
     op = __sm_stringTable[1357];
-    _sm_base10 = __sm_stringTable[1483];
+    _sm_base10 = __sm_stringTable[1484];
     bp = ns14_binaryBindingPower(&_sm_base10);
     L19:;
     _sm_expr1 = bp < 0;
@@ -82886,7 +83065,7 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     return;
     L28:;
     _sm_expr16 = simse_spanOfStr(&op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1444]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1445]);
     if (_sm_expr1) goto L29;
     if (infixSugar) goto L29;
     goto L30;
@@ -82897,7 +83076,7 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     goto L2;
     L30:;
     _sm_expr16 = simse_spanOfStr(&op);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1483]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1484]);
     if (_sm_expr1) goto L32;
     _sm_expr16 = simse_spanOfStr(&op);
     _sm_expr1 = equals(simse_addressOf(_sm_expr16), __sm_stringTable[1357]);
@@ -82913,7 +83092,7 @@ void ns14_parseExpr(ns14_ExprNode* _sm_out, ns14_Parser* self, Int minBindingPow
     if (_sm_expr1) goto L35;
     goto L36;
     L35:;
-    _sm_base24 = __sm_stringTable[1499];
+    _sm_base24 = __sm_stringTable[1500];
     _sm_base25 = &test;
     ns14_unaryExprAt(&test, self, &_sm_base24, _sm_base25, opPos);
     L36:;
@@ -83143,7 +83322,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     L5:;
     savedCursor = self->cursor;
     ns14_skipNewlines(self);
-    _sm_base3 = __sm_stringTable[1510];
+    _sm_base3 = __sm_stringTable[1511];
     _sm_expr1 = ns14_checkText(self, &_sm_base3);
     _sm_expr5 = !_sm_expr1;
     if (_sm_expr5) goto L7;
@@ -83152,14 +83331,14 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     self->cursor = savedCursor;
     goto L4;
     L8:;
-    _sm_base5 = __sm_stringTable[1504];
+    _sm_base5 = __sm_stringTable[1505];
     _sm_expr1 = ns14_matchText(self, &_sm_base5);
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
     args.clear();
     ns14_skipNewlines(self);
-    _sm_base7 = __sm_stringTable[1505];
+    _sm_base7 = __sm_stringTable[1506];
     _sm_expr1 = ns14_checkText(self, &_sm_base7);
     _sm_expr5 = !_sm_expr1;
     if (_sm_expr5) goto L11;
@@ -83178,7 +83357,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     simse_list_append(args, _sm_base8);
     ns14_skipNewlines(self);
     L15:;
-    _sm_base10 = __sm_stringTable[1508];
+    _sm_base10 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base10);
     if (!(_sm_expr1)) goto L16;
     ns14_skipNewlines(self);
@@ -83196,7 +83375,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_skipNewlines(self);
     goto L15;
     L16:;
-    _sm_base13 = __sm_stringTable[1505];
+    _sm_base13 = __sm_stringTable[1506];
     _sm_expr1 = ns14_expectText(self, &_sm_base13);
     _sm_expr5 = !_sm_expr1;
     if (_sm_expr5) goto L19;
@@ -83206,7 +83385,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr2;
     return;
     L20:;
-    _sm_base15 = __sm_stringTable[1537];
+    _sm_base15 = __sm_stringTable[1538];
     _sm_expr1 = ns14_checkText(self, &_sm_base15);
     if (_sm_expr1) goto L21;
     goto L22;
@@ -83243,7 +83422,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     expr = ns14_ExprNode{node, expr.line, expr.column};
     goto L3;
     L10:;
-    _sm_base30 = __sm_stringTable[1537];
+    _sm_base30 = __sm_stringTable[1538];
     _sm_expr1 = ns14_checkText(self, &_sm_base30);
     if (_sm_expr1) goto L28;
     goto L29;
@@ -83270,7 +83449,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     expr = ns14_ExprNode{_sm_node_2, expr.line, expr.column};
     goto L3;
     L29:;
-    _sm_base44 = __sm_stringTable[1528];
+    _sm_base44 = __sm_stringTable[1529];
     _sm_expr1 = ns14_matchText(self, &_sm_base44);
     if (_sm_expr1) goto L33;
     goto L34;
@@ -83285,7 +83464,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr2;
     return;
     L36:;
-    _sm_base46 = __sm_stringTable[1529];
+    _sm_base46 = __sm_stringTable[1530];
     _sm_expr1 = ns14_expectText(self, &_sm_base46);
     _sm_expr5 = !_sm_expr1;
     if (_sm_expr5) goto L37;
@@ -83307,7 +83486,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     expr = ns14_ExprNode{_sm_node_3, expr.line, expr.column};
     goto L3;
     L34:;
-    _sm_base62 = __sm_stringTable[1510];
+    _sm_base62 = __sm_stringTable[1511];
     _sm_expr1 = ns14_matchText(self, &_sm_base62);
     if (_sm_expr1) goto L40;
     goto L41;
@@ -83322,7 +83501,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     return;
     L43:;
     typeArgs = List<ns3_AstXmlNode>();
-    _sm_base64 = __sm_stringTable[1516];
+    _sm_base64 = __sm_stringTable[1517];
     _sm_expr1 = ns14_checkText(self, &_sm_base64);
     if (_sm_expr1) goto L44;
     goto L47;
@@ -83335,7 +83514,7 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_parseGenericArgs(&typeArgs, self);
     _sm_expr1 = self->failed;
     if (_sm_expr1) goto L46;
-    _sm_base67 = __sm_stringTable[1504];
+    _sm_base67 = __sm_stringTable[1505];
     _sm_expr1 = ns14_checkText(self, &_sm_base67);
     if (_sm_expr1) goto L47;
     L46:;
@@ -83365,14 +83544,14 @@ void ns14_parsePostfix(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     expr = ns14_ExprNode{_sm_node_4, expr.line, expr.column};
     goto L3;
     L41:;
-    _sm_base82 = __sm_stringTable[1499];
+    _sm_base82 = __sm_stringTable[1500];
     _sm_expr1 = ns14_checkText(self, &_sm_base82);
     if (_sm_expr1) goto L54;
     goto L4;
     L54:;
     ns14_peek(&_sm_expr49, self, 1);
     _sm_expr50 = _sm_expr49.text;
-    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr50))), __sm_stringTable[1499]);
+    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr50))), __sm_stringTable[1500]);
     if (_sm_expr1) goto L52;
     goto L4;
     L52:;
@@ -83453,7 +83632,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_advance(&_sm_expr1, self);
     text = _sm_expr1.text;
     kind = ns3_AstNodeCategory::ExprIntLit;
-    _sm_base3 = __sm_stringTable[1510];
+    _sm_base3 = __sm_stringTable[1511];
     _sm_expr4 = find(simse_addressOf(text), &_sm_base3);
     _sm_expr5 = -1;
     _sm_expr2 = _sm_expr4 != _sm_expr5;
@@ -83596,7 +83775,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     L27:;
     ns14_peek(&_sm_expr1, self, 1);
     _sm_expr51 = _sm_expr1.text;
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr51))), __sm_stringTable[1504]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr51))), __sm_stringTable[1505]);
     if (_sm_expr2) goto L25;
     goto L26;
     L25:;
@@ -83617,7 +83796,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr10;
     return;
     L29:;
-    _sm_base64 = __sm_stringTable[1505];
+    _sm_base64 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base64);
     _sm_expr56 = !_sm_expr2;
     if (_sm_expr56) goto L30;
@@ -83639,7 +83818,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     L26:;
     ns14_peek(&_sm_expr1, self, 1);
     _sm_expr51 = _sm_expr1.text;
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr51))), __sm_stringTable[1516]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr51))), __sm_stringTable[1517]);
     if (_sm_expr2) goto L32;
     goto L33;
     L32:;
@@ -83654,10 +83833,10 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_parseGenericArgs(&typeArgs, self);
     _sm_expr2 = self->failed;
     if (_sm_expr2) goto L35;
-    _sm_base77 = __sm_stringTable[1510];
+    _sm_base77 = __sm_stringTable[1511];
     _sm_expr2 = ns14_checkText(self, &_sm_base77);
     if (_sm_expr2) goto L34;
-    _sm_base79 = __sm_stringTable[1504];
+    _sm_base79 = __sm_stringTable[1505];
     _sm_expr2 = ns14_checkText(self, &_sm_base79);
     if (_sm_expr2) goto L34;
     goto L35;
@@ -83691,7 +83870,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr10;
     return;
     L24:;
-    _sm_base97 = __sm_stringTable[1504];
+    _sm_base97 = __sm_stringTable[1505];
     _sm_expr2 = ns14_checkText(self, &_sm_base97);
     if (_sm_expr2) goto L38;
     goto L39;
@@ -83727,7 +83906,7 @@ void ns14_parsePrimary(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr10;
     return;
     L43:;
-    _sm_base100 = __sm_stringTable[1505];
+    _sm_base100 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base100);
     _sm_expr56 = !_sm_expr2;
     if (_sm_expr56) goto L44;
@@ -83761,7 +83940,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     List<ns3_AstNodeAttribute> sattrs, attrs;
     Array<ns3_AstXmlNode> _sm_expr29, _sm_expr32;
     ns3_AstNodeAttribute _sm_expr31;
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr1 = ns14_matchText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -83778,7 +83957,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     names = List<Str>();
     paramTypes = List<ns3_AstXmlNode>();
     ns14_skipNewlines(self);
-    _sm_base6 = __sm_stringTable[1505];
+    _sm_base6 = __sm_stringTable[1506];
     _sm_expr1 = ns14_checkText(self, &_sm_base6);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L3;
@@ -83798,7 +83977,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_advance(&_sm_expr4, self);
     _sm_expr11 = _sm_expr4.text;
     simse_list_append(names, _sm_expr11);
-    _sm_base11 = __sm_stringTable[1514];
+    _sm_base11 = __sm_stringTable[1515];
     _sm_expr1 = ns14_matchText(self, &_sm_base11);
     if (_sm_expr1) goto L9;
     goto L10;
@@ -83815,14 +83994,14 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     simse_list_append(paramTypes, paramType);
     L10:;
     ns14_skipNewlines(self);
-    _sm_base14 = __sm_stringTable[1508];
+    _sm_base14 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base14);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L6;
     ns14_skipNewlines(self);
     goto L3;
     L6:;
-    _sm_base16 = __sm_stringTable[1505];
+    _sm_base16 = __sm_stringTable[1506];
     _sm_expr1 = ns14_checkText(self, &_sm_base16);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L15;
@@ -83836,7 +84015,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     L16:;
     ns14_peek(&_sm_expr4, self, 1);
     _sm_expr21 = _sm_expr4.text;
-    _sm_expr1 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr21))), __sm_stringTable[1441]));
+    _sm_expr1 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr21))), __sm_stringTable[1442]));
     if (_sm_expr1) goto L17;
     goto L18;
     L17:;
@@ -83855,7 +84034,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret160, self);
     }
     body = List<ns3_AstXmlNode>();
-    _sm_base22 = __sm_stringTable[1537];
+    _sm_base22 = __sm_stringTable[1538];
     _sm_expr1 = ns14_checkText(self, &_sm_base22);
     if (_sm_expr1) goto L19;
     goto L20;
@@ -83891,7 +84070,7 @@ void ns14_tryParseLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     simse_list_append(body, snode);
     L23:;
     ns14_posAttrs(&attrs, self, pos.line, pos.column);
-    _sm_base36 = __sm_stringTable[1508];
+    _sm_base36 = __sm_stringTable[1509];
     ns2_joinStrs(&_sm_expr30, &names, &_sm_base36);
     _sm_expr31 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Params, _sm_expr30};
     simse_list_append(attrs, _sm_expr31);
@@ -83933,7 +84112,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_skipSeparators(self);
     names = List<Str>();
     paramTypes = List<ns3_AstXmlNode>();
-    _sm_base2 = __sm_stringTable[1539];
+    _sm_base2 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base2);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L1;
@@ -83957,7 +84136,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     ns14_advance(&_sm_expr1, self);
     _sm_expr7 = _sm_expr1.text;
     simse_list_append(names, _sm_expr7);
-    _sm_base6 = __sm_stringTable[1514];
+    _sm_base6 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base6);
     if (_sm_expr2) goto L7;
     goto L8;
@@ -83972,7 +84151,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     L10:;
     simse_list_append(paramTypes, paramType);
     L8:;
-    _sm_base9 = __sm_stringTable[1508];
+    _sm_base9 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base9);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L4;
@@ -83982,7 +84161,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     if (ok) goto L15;
     goto L14;
     L15:;
-    _sm_base11 = __sm_stringTable[1441];
+    _sm_base11 = __sm_stringTable[1442];
     _sm_expr2 = ns14_matchText(self, &_sm_base11);
     if (_sm_expr2) goto L14;
     ok = false;
@@ -84005,7 +84184,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     self->returnTypeCtx = _sm_base12;
     ns14_skipSeparators(self);
     L18:;
-    _sm_base14 = __sm_stringTable[1539];
+    _sm_base14 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base14);
     if (_sm_expr2) goto L19;
     _sm_expr2 = ns14_atEnd(self);
@@ -84027,7 +84206,7 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     goto L18;
     L19:;
     self->returnTypeCtx = savedReturnType;
-    _sm_base17 = __sm_stringTable[1539];
+    _sm_base17 = __sm_stringTable[1540];
     _sm_expr2 = ns14_expectText(self, &_sm_base17);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L25;
@@ -84047,10 +84226,10 @@ void ns14_parseBraceLambda(ns14_ExprNode* _sm_out, ns14_Parser* self) {
     if (_sm_expr2) goto L27;
     goto L28;
     L27:;
-    simse_list_append(names, __sm_stringTable[1485]);
+    simse_list_append(names, __sm_stringTable[1486]);
     L28:;
     ns14_posAttrs(&attrs, self, pos.line, pos.column);
-    _sm_base23 = __sm_stringTable[1508];
+    _sm_base23 = __sm_stringTable[1509];
     ns2_joinStrs(&_sm_expr26, &names, &_sm_base23);
     _sm_expr27 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Params, _sm_expr26};
     simse_list_append(attrs, _sm_expr27);
@@ -84108,7 +84287,7 @@ Bool ns14_nodeNamesIt(ns3_AstXmlNode node) {
     L5:;
     _sm_expr7 = ns2_xmlAttr(&node, ns3_AstNodeAttributeKind::Name);
     _sm_base5 = *(_sm_expr7);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base5))), __sm_stringTable[1485]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base5))), __sm_stringTable[1486]);
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -84479,7 +84658,7 @@ void ns14_interpTemplateNode(ns14_ExprNode* _sm_out, ns14_Parser* self, Str* tex
     Array<ns3_AstXmlNode> _sm_expr3;
     ns3_AstXmlNode _sm_expr4;
     ns14_ExprNode _sm_expr5;
-    wrapped = __sm_stringTable[1532];
+    wrapped = __sm_stringTable[1533];
     simse_str_appendStrPtr(wrapped, text);
     simse_str_append(wrapped, '`');
     ns14_posAttrs(&attrs, self, pos->line, pos->column);
@@ -84877,13 +85056,13 @@ void ns14_interpFragmentExpr(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* fr
     simse_list_append(toks, _sm_base8);
     goto L1;
     L2:;
-    _sm_expr13 = ns10_Token{__sm_stringTable[1540], ns10_TokenKind::Eof, at};
+    _sm_expr13 = ns10_Token{__sm_stringTable[1541], ns10_TokenKind::Eof, at};
     simse_list_append(toks, _sm_expr13);
     _sm_expr14 = simse_spanOf(&toks);
     ns14_emptyNode(&_sm_expr15, self);
     _sm_expr16 = List<ns14_OpenBracket>();
     _sm_base11 = self->file;
-    parser = ns14_Parser{_sm_expr14, false, __sm_stringTable[1540], _sm_base11, 1, 0, _sm_expr15, 0, _sm_expr16};
+    parser = ns14_Parser{_sm_expr14, false, __sm_stringTable[1541], _sm_base11, 1, 0, _sm_expr15, 0, _sm_expr16};
     ns14_parseExpr(&value, simse_addressOf(parser), 0);
     _sm_expr1 = parser.failed;
     if (_sm_expr1) goto L10;
@@ -84919,7 +85098,7 @@ void ns14_interpQuotedTemplateNode(ns14_ExprNode* _sm_out, ns14_Parser* self, St
     Array<ns3_AstXmlNode> _sm_expr2;
     ns3_AstXmlNode _sm_expr3;
     ns14_ExprNode _sm_expr4;
-    wrapped = __sm_stringTable[1471];
+    wrapped = __sm_stringTable[1472];
     simse_str_appendStrPtr(wrapped, text);
     simse_str_append(wrapped, '"');
     ns14_posAttrs(&attrs, self, pos->line, pos->column);
@@ -84998,7 +85177,7 @@ void ns14_assignNode(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns14_ExprNode* 
     Array<ns3_AstXmlNode> _sm_expr2;
     ns3_AstXmlNode node;
     ns14_posAttrs(&attrs, self, pos.line, pos.column);
-    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1517]};
+    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1518]};
     simse_list_append(attrs, _sm_expr1);
     _sm_expr2 = Array<ns3_AstXmlNode>();
     node = ns3_AstXmlNode{ns3_AstNodeKind::Stmt, ns3_AstNodeCategory::StmtAssign, attrs, _sm_expr2};
@@ -85217,7 +85396,7 @@ void ns14_forItemMachine(Str* _sm_out, Str* name) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_expr3 = simse_lenOf((*name));
@@ -85228,7 +85407,7 @@ void ns14_forItemMachine(Str* _sm_out, Str* name) {
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     i = 0;
@@ -85244,7 +85423,7 @@ void ns14_forItemMachine(Str* _sm_out, Str* name) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L8:;
     i = i + 1;
@@ -85311,7 +85490,7 @@ void ns14_generatorArgsText(Str* _sm_out, List<Str>* args) {
     i = i + 1;
     goto L1;
     L2:;
-    _sm_base4 = __sm_stringTable[1508];
+    _sm_base4 = __sm_stringTable[1509];
     ns2_joinStrs(&_sm_expr6, &parts, &_sm_base4);
     *_sm_out = _sm_expr6;
     return;
@@ -85377,56 +85556,56 @@ Bool ns14_isAssignOp(Str* op) {
     if (_sm_expr1) goto L14;
     goto L11;
     L14:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1437]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1438]);
     if (_sm_expr1) goto L1;
     L11:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L15;
     goto L10;
     L15:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1440]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1441]);
     if (_sm_expr1) goto L1;
     L10:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L16;
     goto L9;
     L16:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1434]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1435]);
     if (_sm_expr1) goto L1;
     L9:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L17;
     goto L8;
     L17:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1446]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1447]);
     if (_sm_expr1) goto L1;
     L8:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L18;
     goto L7;
     L18:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1429]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1430]);
     if (_sm_expr1) goto L1;
     L7:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L19;
     goto L6;
     L19:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1431]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1432]);
     if (_sm_expr1) goto L1;
     L6:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L20;
     goto L5;
     L20:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1494]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1495]);
     if (_sm_expr1) goto L1;
     L5:;
     _sm_expr1 = _sm_when1_n == 2;
     if (_sm_expr1) goto L21;
     goto L4;
     L21:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1475]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1476]);
     if (_sm_expr1) goto L1;
     L4:;
     _sm_expr1 = _sm_when1_n == 3;
@@ -85453,10 +85632,10 @@ Bool ns14_isStepOp(Str* op) {
     Span<Char> _sm_expr2;
     Bool _sm_expr3, _sm_expr1;
     _sm_expr2 = simse_spanOfStr(op);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1436]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1437]);
     _sm_expr1 = _sm_expr3;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1439]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1440]);
     _sm_expr1 = _sm_expr3;
     _sm_sc1:;
     return _sm_expr1;
@@ -85472,7 +85651,7 @@ void ns14_rangeSugarCallee(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1444]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1445]);
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
@@ -85512,7 +85691,7 @@ void ns14_rangeSugarCallee(Str* _sm_out, Str* op) {
     *_sm_out = __sm_stringTable[1345];
     return;
     L14:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/ParserOps.kt
@@ -85520,14 +85699,14 @@ void ns14_stepAssignOp(Str* _sm_out, Str* op) {
     Span<Char> _sm_expr1;
     Bool _sm_expr2;
     _sm_expr1 = simse_spanOfStr(op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1436]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1437]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1437];
+    *_sm_out = __sm_stringTable[1438];
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1440];
+    *_sm_out = __sm_stringTable[1441];
     return;
 }
 // src/parser/ParserOps.kt
@@ -85782,7 +85961,7 @@ Bool ns14_isCppKeyword(Str* text) {
     if (_sm_expr1) goto L125;
     goto L62;
     L125:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1479]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1480]);
     if (_sm_expr1) goto L1;
     L62:;
     _sm_expr1 = _sm_when3_n == 6;
@@ -85873,7 +86052,7 @@ Bool ns14_isCppKeyword(Str* text) {
     if (_sm_expr1) goto L138;
     goto L49;
     L138:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1481]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1482]);
     if (_sm_expr1) goto L1;
     L49:;
     _sm_expr1 = _sm_when3_n == 6;
@@ -85957,7 +86136,7 @@ Bool ns14_isCppKeyword(Str* text) {
     if (_sm_expr1) goto L150;
     goto L37;
     L150:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1490]);
+    _sm_expr1 = equals(simse_addressOf(_sm_when3_v), __sm_stringTable[1491]);
     if (_sm_expr1) goto L1;
     L37:;
     _sm_expr1 = _sm_when3_n == 5;
@@ -86218,7 +86397,7 @@ void ns14_parseBlock(List<ns3_AstXmlNode>* _sm_out, ns14_Parser* self) {
     Bool _sm_expr1, _sm_expr2;
     body = List<ns3_AstXmlNode>();
     ns14_skipNewlines(self);
-    _sm_base2 = __sm_stringTable[1537];
+    _sm_base2 = __sm_stringTable[1538];
     _sm_expr1 = ns14_expectText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -86229,7 +86408,7 @@ void ns14_parseBlock(List<ns3_AstXmlNode>* _sm_out, ns14_Parser* self) {
     L2:;
     ns14_skipSeparators(self);
     L3:;
-    _sm_base4 = __sm_stringTable[1539];
+    _sm_base4 = __sm_stringTable[1540];
     _sm_expr1 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr1) goto L4;
     _sm_expr1 = ns14_atEnd(self);
@@ -86248,7 +86427,7 @@ void ns14_parseBlock(List<ns3_AstXmlNode>* _sm_out, ns14_Parser* self) {
     ns14_skipSeparators(self);
     goto L3;
     L4:;
-    _sm_base7 = __sm_stringTable[1539];
+    _sm_base7 = __sm_stringTable[1540];
     ns14_expectText(self, &_sm_base7);
     *_sm_out = body;
     return;
@@ -86304,7 +86483,7 @@ Bool ns14_parseStmtInto(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L9:;
     ns14_peek(&_sm_expr1, self, 1);
     _sm_expr13 = _sm_expr1.text;
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr13))), __sm_stringTable[1504]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr13))), __sm_stringTable[1505]);
     if (_sm_expr2) goto L14;
     goto L15;
     L14:;
@@ -86364,7 +86543,7 @@ void ns14_parseStmt(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     if (_sm_expr2) goto L9;
     goto L8;
     L9:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1481]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1482]);
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
@@ -86452,14 +86631,14 @@ void ns14_parseStmt(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     if (_sm_expr2) goto L34;
     goto L33;
     L34:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1436]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1437]);
     if (_sm_expr2) goto L31;
     L33:;
     _sm_expr2 = _sm_when2_n == 2;
     if (_sm_expr2) goto L35;
     goto L32;
     L35:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1439]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when2_v), __sm_stringTable[1440]);
     if (_sm_expr2) goto L31;
     goto L32;
     L31:;
@@ -86597,7 +86776,7 @@ void ns14_parseVarDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L6:;
     ns14_emptyNode(&typeNode, self);
-    _sm_base6 = __sm_stringTable[1514];
+    _sm_base6 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base6);
     if (_sm_expr2) goto L7;
     goto L10;
@@ -86612,7 +86791,7 @@ void ns14_parseVarDecl(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     return;
     L10:;
     ns14_emptyExpr(&init, self);
-    _sm_base9 = __sm_stringTable[1517];
+    _sm_base9 = __sm_stringTable[1518];
     _sm_expr2 = ns14_matchText(self, &_sm_base9);
     if (_sm_expr2) goto L11;
     goto L14;
@@ -86691,7 +86870,7 @@ Bool ns14_parseDestructuringDecl(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L3:;
     return false;
     L4:;
-    _sm_base6 = __sm_stringTable[1504];
+    _sm_base6 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base6);
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L5;
@@ -86701,7 +86880,7 @@ Bool ns14_parseDestructuringDecl(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L6:;
     binders = List<Str>();
     L7:;
-    _sm_base8 = __sm_stringTable[1505];
+    _sm_base8 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base8);
     if (_sm_expr2) goto L8;
     _sm_expr2 = ns14_atEnd(self);
@@ -86717,14 +86896,14 @@ Bool ns14_parseDestructuringDecl(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L10:;
     simse_list_append(binders, binder);
     ns14_skipNewlines(self);
-    _sm_base10 = __sm_stringTable[1508];
+    _sm_base10 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base10);
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L8;
     ns14_skipNewlines(self);
     goto L7;
     L8:;
-    _sm_base12 = __sm_stringTable[1505];
+    _sm_base12 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base12);
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L16;
@@ -86732,7 +86911,7 @@ Bool ns14_parseDestructuringDecl(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L16:;
     return false;
     L17:;
-    _sm_base14 = __sm_stringTable[1517];
+    _sm_base14 = __sm_stringTable[1518];
     _sm_expr2 = ns14_expectText(self, &_sm_base14);
     _sm_expr4 = !_sm_expr2;
     if (_sm_expr4) goto L18;
@@ -86762,7 +86941,7 @@ Bool ns14_parseDestructuringDecl(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     ns14_boolText(&_sm_expr21, isVar);
     _sm_expr22 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::IsVar, _sm_expr21};
     simse_list_append(attrs, _sm_expr22);
-    _sm_base23 = __sm_stringTable[1508];
+    _sm_base23 = __sm_stringTable[1509];
     ns2_joinStrs(&_sm_expr23, &binders, &_sm_base23);
     _sm_expr24 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Destructures, _sm_expr23};
     simse_list_append(attrs, _sm_expr24);
@@ -86792,7 +86971,7 @@ void ns14_parseIf(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns10_Token _sm_sret39;
         ns14_advance(&_sm_sret39, self);
     }
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base2);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L1;
@@ -86811,7 +86990,7 @@ void ns14_parseIf(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr4;
     return;
     L4:;
-    _sm_base4 = __sm_stringTable[1505];
+    _sm_base4 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base4);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L5;
@@ -86838,7 +87017,7 @@ void ns14_parseIf(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     goto L17;
     L9:;
     hasElse = true;
-    _sm_base8 = __sm_stringTable[1481];
+    _sm_base8 = __sm_stringTable[1482];
     _sm_expr2 = ns14_checkText(self, &_sm_base8);
     if (_sm_expr2) goto L11;
     goto L12;
@@ -86901,7 +87080,7 @@ void ns14_parseWhile(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
         ns10_Token _sm_sret28;
         ns14_advance(&_sm_sret28, self);
     }
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base2);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L1;
@@ -86920,7 +87099,7 @@ void ns14_parseWhile(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     *_sm_out = _sm_expr4;
     return;
     L4:;
-    _sm_base4 = __sm_stringTable[1505];
+    _sm_base4 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base4);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L5;
@@ -86975,7 +87154,7 @@ void ns14_parseReturn(ns3_AstXmlNode* _sm_out, ns14_Parser* self) {
     if (_sm_expr3) goto L1;
     goto L9;
     L1:;
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr2 = ns14_checkText(self, &_sm_base2);
     if (_sm_expr2) goto L5;
     goto L7;
@@ -87073,7 +87252,7 @@ void ns14_tryParseCtorReturn(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns2_Sou
     }
     ns14_skipNewlines(self);
     args = List<ns14_ExprNode>();
-    _sm_base3 = __sm_stringTable[1505];
+    _sm_base3 = __sm_stringTable[1506];
     _sm_expr1 = ns14_checkText(self, &_sm_base3);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -87084,7 +87263,7 @@ void ns14_tryParseCtorReturn(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns2_Sou
     if (_sm_expr1) goto L4;
     simse_list_append(args, arg);
     ns14_skipNewlines(self);
-    _sm_base5 = __sm_stringTable[1508];
+    _sm_base5 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base5);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L4;
@@ -87095,7 +87274,7 @@ void ns14_tryParseCtorReturn(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns2_Sou
     _sm_expr2 = !_sm_expr1;
     _sm_expr6 = _sm_expr2;
     if (!(_sm_expr6)) goto _sm_sc1;
-    _sm_base7 = __sm_stringTable[1505];
+    _sm_base7 = __sm_stringTable[1506];
     _sm_expr1 = ns14_checkText(self, &_sm_base7);
     _sm_expr6 = _sm_expr1;
     _sm_sc1:;
@@ -87247,7 +87426,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
         ns10_Token _sm_sret114;
         ns14_advance(&_sm_sret114, self);
     }
-    _sm_base2 = __sm_stringTable[1504];
+    _sm_base2 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base2);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L1;
@@ -87255,17 +87434,17 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L1:;
     return false;
     L2:;
-    valueName = __sm_stringTable[1540];
-    indexName = __sm_stringTable[1540];
+    valueName = __sm_stringTable[1541];
+    indexName = __sm_stringTable[1541];
     withIndex = false;
     valueIsPointer = false;
-    _sm_base4 = __sm_stringTable[1504];
+    _sm_base4 = __sm_stringTable[1505];
     _sm_expr2 = ns14_matchText(self, &_sm_base4);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
     withIndex = true;
-    _sm_base6 = __sm_stringTable[1506];
+    _sm_base6 = __sm_stringTable[1507];
     valueIsPointer = ns14_matchText(self, &_sm_base6);
     ns14_expectName(&valueName, self);
     _sm_expr2 = self->failed;
@@ -87274,7 +87453,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L5:;
     return false;
     L6:;
-    _sm_base8 = __sm_stringTable[1508];
+    _sm_base8 = __sm_stringTable[1509];
     _sm_expr2 = ns14_expectText(self, &_sm_base8);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L7;
@@ -87289,7 +87468,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L9:;
     return false;
     L10:;
-    _sm_base10 = __sm_stringTable[1505];
+    _sm_base10 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base10);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L11;
@@ -87297,7 +87476,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L11:;
     return false;
     L4:;
-    _sm_base12 = __sm_stringTable[1506];
+    _sm_base12 = __sm_stringTable[1507];
     valueIsPointer = ns14_matchText(self, &_sm_base12);
     ns14_expectName(&valueName, self);
     _sm_expr2 = self->failed;
@@ -87306,7 +87485,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L14:;
     return false;
     L15:;
-    _sm_base14 = __sm_stringTable[1483];
+    _sm_base14 = __sm_stringTable[1484];
     _sm_expr2 = ns14_matchText(self, &_sm_base14);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L16;
@@ -87324,7 +87503,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L18:;
     return false;
     L19:;
-    _sm_base18 = __sm_stringTable[1505];
+    _sm_base18 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base18);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L20;
@@ -87394,7 +87573,7 @@ Bool ns14_parseFor(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     ns14_nameExprAt(&target, self, &counterName, &pos);
     ns14_intLiteralAt(&one, self, 1, &pos);
     ns14_nameExprAt(&_sm_expr30, self, &counterName, &pos);
-    _sm_base42 = __sm_stringTable[1507];
+    _sm_base42 = __sm_stringTable[1508];
     _sm_base43 = &_sm_expr30;
     _sm_base44 = &one;
     ns14_binaryExprAt(&value, self, &_sm_base42, _sm_base43, _sm_base44, pos);
@@ -87446,19 +87625,19 @@ Bool ns14_looksLikeTypeStart(ns14_Parser* self) {
     _sm_expr2 = ns14_checkKind(self, ns10_TokenKind::Identifier);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base3 = __sm_stringTable[1504];
+    _sm_base3 = __sm_stringTable[1505];
     _sm_expr2 = ns14_checkText(self, &_sm_base3);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base5 = __sm_stringTable[1502];
+    _sm_base5 = __sm_stringTable[1503];
     _sm_expr2 = ns14_checkText(self, &_sm_base5);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base7 = __sm_stringTable[1506];
+    _sm_base7 = __sm_stringTable[1507];
     _sm_expr2 = ns14_checkText(self, &_sm_base7);
     _sm_expr1 = _sm_expr2;
     if (_sm_expr1) goto _sm_sc1;
-    _sm_base9 = __sm_stringTable[1444];
+    _sm_base9 = __sm_stringTable[1445];
     _sm_expr2 = ns14_checkText(self, &_sm_base9);
     _sm_expr1 = _sm_expr2;
     _sm_sc1:;
@@ -87483,7 +87662,7 @@ void ns14_parseParamName(Str* _sm_out, ns14_Parser* self) {
     L2:;
     _sm_base5 = __sm_stringTable[431];
     ns14_fail(self, &_sm_base5);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/ParserType.kt
@@ -87515,7 +87694,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     Span<Char> _sm_expr69;
     ns14_peek(&_sm_expr1, self, 0);
     pos = _sm_expr1.pos;
-    nativeSymbol = __sm_stringTable[1540];
+    nativeSymbol = __sm_stringTable[1541];
     hasNativeSymbol = false;
     _sm_base2 = __sm_stringTable[1400];
     _sm_expr2 = ns14_expectText(self, &_sm_base2);
@@ -87529,7 +87708,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     L2:;
     hasReceiver = false;
     ns14_emptyNode(&receiverNode, self);
-    declName = __sm_stringTable[1540];
+    declName = __sm_stringTable[1541];
     _sm_expr2 = ns14_looksLikeTypeStart(self);
     if (_sm_expr2) goto L3;
     goto L10;
@@ -87541,7 +87720,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     ns14_parseType(&receiver, self, ns3_AstNodeKind::Receiver);
     _sm_expr2 = self->failed;
     if (_sm_expr2) goto L6;
-    _sm_base6 = __sm_stringTable[1510];
+    _sm_base6 = __sm_stringTable[1511];
     _sm_expr2 = ns14_checkText(self, &_sm_base6);
     if (_sm_expr2) goto L5;
     goto L6;
@@ -87583,7 +87762,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     return;
     L14:;
     functionTypeParams = List<Str>();
-    _sm_base8 = __sm_stringTable[1516];
+    _sm_base8 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base8);
     if (_sm_expr2) goto L15;
     goto L18;
@@ -87597,7 +87776,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     *_sm_out = _sm_expr4;
     return;
     L18:;
-    _sm_base10 = __sm_stringTable[1504];
+    _sm_base10 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base10);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L19;
@@ -87610,7 +87789,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     ns14_skipNewlines(self);
     params = List<ns3_AstXmlNode>();
     L21:;
-    _sm_base12 = __sm_stringTable[1505];
+    _sm_base12 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base12);
     if (_sm_expr2) goto L22;
     _sm_expr2 = ns14_atEnd(self);
@@ -87629,7 +87808,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     return;
     L24:;
     ns14_emptyNode(&paramType, self);
-    _sm_base14 = __sm_stringTable[1514];
+    _sm_base14 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base14);
     if (_sm_expr2) goto L25;
     goto L28;
@@ -87662,14 +87841,14 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     L30:;
     simse_list_append(params, pnode);
     ns14_skipNewlines(self);
-    _sm_base25 = __sm_stringTable[1508];
+    _sm_base25 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base25);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L22;
     ns14_skipNewlines(self);
     goto L21;
     L22:;
-    _sm_base27 = __sm_stringTable[1505];
+    _sm_base27 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base27);
     _sm_expr3 = !_sm_expr2;
     if (_sm_expr3) goto L36;
@@ -87680,7 +87859,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     return;
     L37:;
     ns14_emptyNode(&returnType, self);
-    _sm_base29 = __sm_stringTable[1514];
+    _sm_base29 = __sm_stringTable[1515];
     _sm_expr2 = ns14_matchText(self, &_sm_base29);
     if (_sm_expr2) goto L38;
     goto L41;
@@ -87705,7 +87884,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     L43:;
     body = List<ns3_AstXmlNode>();
     hasBody = false;
-    _sm_base32 = __sm_stringTable[1517];
+    _sm_base32 = __sm_stringTable[1518];
     _sm_expr2 = ns14_checkText(self, &_sm_base32);
     if (_sm_expr2) goto L44;
     goto L45;
@@ -87746,7 +87925,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     hasBody = true;
     goto L52;
     L45:;
-    _sm_base44 = __sm_stringTable[1537];
+    _sm_base44 = __sm_stringTable[1538];
     _sm_expr2 = ns14_checkText(self, &_sm_base44);
     if (_sm_expr2) goto L51;
     goto L52;
@@ -87767,7 +87946,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     L52:;
     marker = ns14_attrIsMarker(attrName);
     attributeName = *(attrName);
-    generatorName = __sm_stringTable[1540];
+    generatorName = __sm_stringTable[1541];
     _sm_expr58 = simse_lenOf((*attrName));
     _sm_expr2 = _sm_expr58 > 0;
     if (_sm_expr2) goto L57;
@@ -87884,7 +88063,7 @@ void ns14_parseFunction(ns3_AstXmlNode* _sm_out, ns14_Parser* self, Str* attrNam
     _sm_expr94 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::IsOperator, _sm_expr93};
     simse_list_append(attrs, _sm_expr94);
     _sm_expr69 = simse_spanOfStr(&constraintsText);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr69), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr69), __sm_stringTable[1541]));
     if (_sm_expr2) goto L79;
     goto L80;
     L79:;
@@ -87956,7 +88135,7 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     {
@@ -87964,11 +88143,11 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
         ns14_advance(&_sm_sret36, self);
     }
     items = List<Str>();
-    subject = __sm_stringTable[1540];
+    subject = __sm_stringTable[1541];
     L3:;
     _sm_expr1 = ns14_atStmtEnd(self);
     if (_sm_expr1) goto L4;
-    _sm_base4 = __sm_stringTable[1537];
+    _sm_base4 = __sm_stringTable[1538];
     _sm_expr1 = ns14_checkText(self, &_sm_base4);
     if (_sm_expr1) goto L4;
     _sm_expr1 = self->failed;
@@ -87979,7 +88158,7 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     L7:;
     ns14_peek(&_sm_expr7, self, 1);
     _sm_expr8 = _sm_expr7.text;
-    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr8))), __sm_stringTable[1514]);
+    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr8))), __sm_stringTable[1515]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -87992,13 +88171,13 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     goto L10;
     L6:;
     _sm_expr11 = simse_spanOfStr(&subject);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]);
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
     _sm_base8 = __sm_stringTable[175];
     ns14_fail(self, &_sm_base8);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L10:;
     _sm_expr1 = ns14_checkKind(self, ns10_TokenKind::Identifier);
@@ -88008,7 +88187,7 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     L11:;
     _sm_base11 = __sm_stringTable[422];
     ns14_fail(self, &_sm_base11);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L12:;
     ns14_advance(&_sm_expr7, self);
@@ -88021,7 +88200,7 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, _sm_expr8.data(), _sm_expr8.size());
     simse_list_append(items, _sm_expr17);
-    _sm_base13 = __sm_stringTable[1508];
+    _sm_base13 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base13);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L4;
@@ -88035,10 +88214,10 @@ void ns14_parseProtocolConstraints(Str* _sm_out, ns14_Parser* self) {
     L18:;
     _sm_base15 = __sm_stringTable[175];
     ns14_fail(self, &_sm_base15);
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L19:;
-    _sm_base18 = __sm_stringTable[1508];
+    _sm_base18 = __sm_stringTable[1509];
     ns2_joinStrs(&_sm_expr8, &items, &_sm_base18);
     *_sm_out = _sm_expr8;
     return;
@@ -88095,7 +88274,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     ns3_AstNodeAttribute _sm_expr48, _sm_expr50;
     ns14_peek(&_sm_expr1, self, 0);
     pos = _sm_expr1.pos;
-    _sm_base2 = __sm_stringTable[1502];
+    _sm_base2 = __sm_stringTable[1503];
     _sm_expr2 = ns14_matchText(self, &_sm_base2);
     if (_sm_expr2) goto L1;
     goto L2;
@@ -88117,7 +88296,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     *_sm_out = node;
     return;
     L2:;
-    _sm_base9 = __sm_stringTable[1506];
+    _sm_base9 = __sm_stringTable[1507];
     _sm_expr2 = ns14_matchText(self, &_sm_base9);
     if (_sm_expr2) goto L5;
     goto L6;
@@ -88139,7 +88318,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     *_sm_out = _sm_node_2;
     return;
     L6:;
-    _sm_base16 = __sm_stringTable[1444];
+    _sm_base16 = __sm_stringTable[1445];
     _sm_expr2 = ns14_matchText(self, &_sm_base16);
     if (_sm_expr2) goto L9;
     goto L10;
@@ -88161,7 +88340,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     *_sm_out = _sm_node_3;
     return;
     L10:;
-    _sm_base23 = __sm_stringTable[1504];
+    _sm_base23 = __sm_stringTable[1505];
     _sm_expr2 = ns14_checkText(self, &_sm_base23);
     if (_sm_expr2) goto L13;
     goto L14;
@@ -88172,7 +88351,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     }
     params = List<ns3_AstXmlNode>();
     ns14_skipNewlines(self);
-    _sm_base25 = __sm_stringTable[1505];
+    _sm_base25 = __sm_stringTable[1506];
     _sm_expr2 = ns14_checkText(self, &_sm_base25);
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L15;
@@ -88190,7 +88369,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     simse_list_append(params, first);
     ns14_skipNewlines(self);
     L19:;
-    _sm_base28 = __sm_stringTable[1508];
+    _sm_base28 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base28);
     if (!(_sm_expr2)) goto L20;
     ns14_skipNewlines(self);
@@ -88207,7 +88386,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     ns14_skipNewlines(self);
     goto L19;
     L20:;
-    _sm_base31 = __sm_stringTable[1505];
+    _sm_base31 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base31);
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L23;
@@ -88217,7 +88396,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     *_sm_out = _sm_expr4;
     return;
     L24:;
-    _sm_base33 = __sm_stringTable[1441];
+    _sm_base33 = __sm_stringTable[1442];
     _sm_expr2 = ns14_matchText(self, &_sm_base33);
     if (_sm_expr2) goto L25;
     goto L26;
@@ -88284,7 +88463,7 @@ void ns14_parseType(ns3_AstXmlNode* _sm_out, ns14_Parser* self, ns3_AstNodeKind 
     *_sm_out = _sm_expr4;
     return;
     L36:;
-    _sm_base52 = __sm_stringTable[1516];
+    _sm_base52 = __sm_stringTable[1517];
     _sm_expr2 = ns14_checkText(self, &_sm_base52);
     if (_sm_expr2) goto L37;
     goto L38;
@@ -88353,7 +88532,7 @@ void ns14_parseGenericArgs(List<ns3_AstXmlNode>* _sm_out, ns14_Parser* self) {
     ns3_AstNodeAttribute _sm_expr10;
     Array<ns3_AstXmlNode> _sm_expr11;
     out = List<ns3_AstXmlNode>();
-    _sm_base2 = __sm_stringTable[1516];
+    _sm_base2 = __sm_stringTable[1517];
     _sm_expr1 = ns14_expectText(self, &_sm_base2);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L1;
@@ -88398,7 +88577,7 @@ void ns14_parseGenericArgs(List<ns3_AstXmlNode>* _sm_out, ns14_Parser* self) {
     ns14_skipNewlines(self);
     _sm_expr1 = ns14_checkGenericCloser(self);
     if (_sm_expr1) goto L4;
-    _sm_base11 = __sm_stringTable[1508];
+    _sm_base11 = __sm_stringTable[1509];
     _sm_expr1 = ns14_matchText(self, &_sm_base11);
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L4;
@@ -88563,7 +88742,7 @@ void ns14_whenCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_ExprNode
     if (!(_sm_expr2)) goto L2;
     _sm_base3 = simse_addressOf((*labels)[i]);
     ns14_whenLabelCondition(&same, self, subject, lengthName, _sm_base3, pos, dispatch);
-    _sm_base6 = __sm_stringTable[1496];
+    _sm_base6 = __sm_stringTable[1497];
     _sm_base7 = &cond;
     _sm_base8 = &same;
     ns14_binaryExprAt(&cond, self, &_sm_base6, _sm_base7, _sm_base8, pos);
@@ -88586,7 +88765,7 @@ void ns14_whenLabelCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_Exp
     Span<Char> _sm_expr6;
     _sm_base1 = *label;
     _sm_expr1 = ns14_ExprNode{_sm_base1, pos.line, pos.column};
-    _sm_base5 = __sm_stringTable[1457];
+    _sm_base5 = __sm_stringTable[1458];
     _sm_base6 = &_sm_expr1;
     ns14_binaryExprAt(&same, self, &_sm_base5, subject, _sm_base6, pos);
     _sm_expr2 = !dispatch;
@@ -88600,7 +88779,7 @@ void ns14_whenLabelCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_Exp
     length = ns2_litByteLength(&text);
     ns14_nameExprAt(&_sm_expr3, self, lengthName, &pos);
     ns14_intLiteralAt(&_sm_expr4, self, length, &pos);
-    _sm_base12 = __sm_stringTable[1457];
+    _sm_base12 = __sm_stringTable[1458];
     _sm_base13 = &_sm_expr3;
     _sm_base14 = &_sm_expr4;
     ns14_binaryExprAt(&test, self, &_sm_base12, _sm_base13, _sm_base14, pos);
@@ -88613,11 +88792,11 @@ void ns14_whenLabelCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_Exp
     L4:;
     ns2_litCharSpelling(&ch, &text);
     _sm_expr6 = simse_spanOfStr(&ch);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_base18 = __sm_stringTable[1430];
+    _sm_base18 = __sm_stringTable[1431];
     _sm_base19 = &test;
     _sm_base20 = &same;
     ns14_binaryExprAt(&_sm_expr8, self, &_sm_base18, _sm_base19, _sm_base20, pos);
@@ -88634,11 +88813,11 @@ void ns14_whenLabelCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_Exp
     _sm_base22 = &_sm_expr11;
     ns14_receiverIndexAt(&_sm_expr12, self, subject, _sm_base22, pos);
     ns14_charLiteralAt(&_sm_expr13, self, &ch, &pos);
-    _sm_base26 = __sm_stringTable[1457];
+    _sm_base26 = __sm_stringTable[1458];
     _sm_base27 = &_sm_expr12;
     _sm_base28 = &_sm_expr13;
     ns14_binaryExprAt(&_sm_expr14, self, &_sm_base26, _sm_base27, _sm_base28, pos);
-    _sm_base30 = __sm_stringTable[1430];
+    _sm_base30 = __sm_stringTable[1431];
     _sm_base31 = &test;
     _sm_base32 = &_sm_expr14;
     ns14_binaryExprAt(&test, self, &_sm_base30, _sm_base31, _sm_base32, pos);
@@ -88649,7 +88828,7 @@ void ns14_whenLabelCondition(ns14_ExprNode* _sm_out, ns14_Parser* self, ns14_Exp
     *_sm_out = test;
     return;
     L11:;
-    _sm_base34 = __sm_stringTable[1430];
+    _sm_base34 = __sm_stringTable[1431];
     _sm_base35 = &test;
     _sm_base36 = &same;
     ns14_binaryExprAt(&_sm_expr8, self, &_sm_base34, _sm_base35, _sm_base36, pos);
@@ -88719,7 +88898,7 @@ Bool ns14_parseWhenSubjectless(ns14_Parser* self, List<ns3_AstXmlNode>* out, ns2
     tail = List<ns3_AstXmlNode>();
     seenElse = false;
     L1:;
-    _sm_base2 = __sm_stringTable[1539];
+    _sm_base2 = __sm_stringTable[1540];
     _sm_expr1 = ns14_checkText(self, &_sm_base2);
     if (_sm_expr1) goto L2;
     _sm_expr1 = ns14_atEnd(self);
@@ -88742,7 +88921,7 @@ Bool ns14_parseWhenSubjectless(ns14_Parser* self, List<ns3_AstXmlNode>* out, ns2
     L6:;
     seenElse = true;
     ns14_skipNewlines(self);
-    _sm_base8 = __sm_stringTable[1441];
+    _sm_base8 = __sm_stringTable[1442];
     _sm_expr1 = ns14_expectText(self, &_sm_base8);
     _sm_expr7 = !_sm_expr1;
     if (_sm_expr7) goto L7;
@@ -88775,7 +88954,7 @@ Bool ns14_parseWhenSubjectless(ns14_Parser* self, List<ns3_AstXmlNode>* out, ns2
     return false;
     L14:;
     ns14_skipNewlines(self);
-    _sm_base12 = __sm_stringTable[1441];
+    _sm_base12 = __sm_stringTable[1442];
     _sm_expr1 = ns14_expectText(self, &_sm_base12);
     _sm_expr7 = !_sm_expr1;
     if (_sm_expr7) goto L15;
@@ -88796,7 +88975,7 @@ Bool ns14_parseWhenSubjectless(ns14_Parser* self, List<ns3_AstXmlNode>* out, ns2
     ns14_skipSeparators(self);
     goto L1;
     L2:;
-    _sm_base16 = __sm_stringTable[1539];
+    _sm_base16 = __sm_stringTable[1540];
     _sm_expr1 = ns14_expectText(self, &_sm_base16);
     _sm_expr7 = !_sm_expr1;
     if (_sm_expr7) goto L22;
@@ -88888,7 +89067,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
         ns10_Token _sm_sret126;
         ns14_advance(&_sm_sret126, self);
     }
-    _sm_base2 = __sm_stringTable[1537];
+    _sm_base2 = __sm_stringTable[1538];
     _sm_expr2 = ns14_checkText(self, &_sm_base2);
     if (_sm_expr2) goto L1;
     goto L2;
@@ -88896,7 +89075,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     _sm_expr2 = ns14_parseWhenSubjectless(self, out, pos);
     return _sm_expr2;
     L2:;
-    _sm_base4 = __sm_stringTable[1504];
+    _sm_base4 = __sm_stringTable[1505];
     _sm_expr2 = ns14_expectText(self, &_sm_base4);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L3;
@@ -88911,7 +89090,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L5:;
     return false;
     L6:;
-    _sm_base6 = __sm_stringTable[1505];
+    _sm_base6 = __sm_stringTable[1506];
     _sm_expr2 = ns14_expectText(self, &_sm_base6);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L7;
@@ -88920,7 +89099,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     return false;
     L8:;
     ns14_skipNewlines(self);
-    _sm_base8 = __sm_stringTable[1537];
+    _sm_base8 = __sm_stringTable[1538];
     _sm_expr2 = ns14_expectText(self, &_sm_base8);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L9;
@@ -88971,7 +89150,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     literals = true;
     seenElse = false;
     L13:;
-    _sm_base15 = __sm_stringTable[1539];
+    _sm_base15 = __sm_stringTable[1540];
     _sm_expr2 = ns14_checkText(self, &_sm_base15);
     if (_sm_expr2) goto L14;
     _sm_expr2 = ns14_atEnd(self);
@@ -88994,7 +89173,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     L18:;
     seenElse = true;
     ns14_skipNewlines(self);
-    _sm_base21 = __sm_stringTable[1441];
+    _sm_base21 = __sm_stringTable[1442];
     _sm_expr2 = ns14_expectText(self, &_sm_base21);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L19;
@@ -89019,10 +89198,10 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     ns14_fail(self, &_sm_base23);
     return false;
     L24:;
-    _sm_base25 = __sm_stringTable[1484];
+    _sm_base25 = __sm_stringTable[1485];
     _sm_expr2 = ns14_checkText(self, &_sm_base25);
     if (_sm_expr2) goto L25;
-    _sm_base27 = __sm_stringTable[1483];
+    _sm_base27 = __sm_stringTable[1484];
     _sm_expr2 = ns14_checkText(self, &_sm_base27);
     if (_sm_expr2) goto L25;
     goto L26;
@@ -89042,7 +89221,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     _sm_base30 = first.node;
     simse_list_append(labels, _sm_base30);
     L30:;
-    _sm_base32 = __sm_stringTable[1508];
+    _sm_base32 = __sm_stringTable[1509];
     _sm_expr2 = ns14_matchText(self, &_sm_base32);
     if (!(_sm_expr2)) goto L31;
     ns14_skipNewlines(self);
@@ -89058,7 +89237,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     goto L30;
     L31:;
     ns14_skipNewlines(self);
-    _sm_base35 = __sm_stringTable[1441];
+    _sm_base35 = __sm_stringTable[1442];
     _sm_expr2 = ns14_expectText(self, &_sm_base35);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L34;
@@ -89086,7 +89265,7 @@ Bool ns14_parseWhen(ns14_Parser* self, List<ns3_AstXmlNode>* out) {
     ns14_skipSeparators(self);
     goto L13;
     L14:;
-    _sm_base38 = __sm_stringTable[1539];
+    _sm_base38 = __sm_stringTable[1540];
     _sm_expr2 = ns14_expectText(self, &_sm_base38);
     _sm_expr5 = !_sm_expr2;
     if (_sm_expr5) goto L43;
@@ -89325,7 +89504,7 @@ void ns14_propNotOk(ns3_AstXmlNode* _sm_out, Str temp, Int line, Int column) {
     Array<ns3_AstXmlNode> _sm_expr2;
     ns3_AstXmlNode node, receiver, _sm_expr3, inner;
     ns14_propAttrs(&attrs, line, column);
-    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1499]};
+    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1500]};
     simse_list_append(attrs, _sm_expr1);
     _sm_expr2 = Array<ns3_AstXmlNode>();
     node = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprUnary, attrs, _sm_expr2};
@@ -90116,7 +90295,7 @@ void ns14_propLambdaTarget(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* call, Int ar
     callee = ns2_xmlChildPtr(call, ns3_AstNodeKind::Callee);
     name = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
     _sm_expr1 = simse_spanOfStr(&name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -90178,7 +90357,7 @@ void ns14_propRewriteLambdaBody(Str* _sm_out, ns3_AstXmlNode* lambda, ns3_AstXml
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     _sm_base2 = *(body);
@@ -90187,12 +90366,12 @@ void ns14_propRewriteLambdaBody(Str* _sm_out, ns3_AstXmlNode* lambda, ns3_AstXml
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr3 = simse_dictionaryOf<Str, ns3_AstXmlNode>();
     _sm_expr4 = List<Str>();
-    state = ns14_PropState{1, _sm_expr3, _sm_expr4, target, __sm_stringTable[1540], 0, 0};
+    state = ns14_PropState{1, _sm_expr3, _sm_expr4, target, __sm_stringTable[1541], 0, 0};
     ns2_xmlChildren(&_sm_expr5, body, ns3_AstNodeKind::Stmt);
     _sm_base5 = &state;
     _sm_base6 = &_sm_expr5;
@@ -90234,7 +90413,7 @@ void ns14_propRewriteLambdaBody(Str* _sm_out, ns3_AstXmlNode* lambda, ns3_AstXml
     L6:;
     _sm_base19 = toArray(simse_addressOf(out));
     body->Children = _sm_base19;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90302,14 +90481,14 @@ void ns14_propCallLambdas(Str* _sm_out, ns3_AstXmlNode* call, Str* fileName, Lis
     L8:;
     ns14_propRewriteLambdaBody(&error, arg, inner, fileName);
     _sm_expr14 = simse_spanOfStr(&error);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr14), __sm_stringTable[1541]));
     if (_sm_expr2) goto L11;
     goto L1;
     L11:;
     *_sm_out = error;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90328,7 +90507,7 @@ void ns14_propRewriteLambdas(Str* _sm_out, ns3_AstXmlNode* node, Str* fileName, 
     L1:;
     ns14_propCallLambdas(&error, node, fileName, declarations);
     _sm_expr4 = simse_spanOfStr(&error);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]));
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
@@ -90343,14 +90522,14 @@ void ns14_propRewriteLambdas(Str* _sm_out, ns3_AstXmlNode* node, Str* fileName, 
     if (!(_sm_expr3)) goto L6;
     ns14_propRewriteLambdas(&_sm_error_2, child, fileName, declarations);
     _sm_expr4 = simse_spanOfStr(&_sm_error_2);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]));
     if (_sm_expr3) goto L7;
     goto L5;
     L7:;
     *_sm_out = _sm_error_2;
     return;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90377,12 +90556,12 @@ void ns14_propRewriteBody(Str* _sm_out, ns3_AstXmlNode* decl, Str* fileName, Lis
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns14_propRewriteLambdas(&lambdaError, body, fileName, declarations);
     _sm_expr2 = simse_spanOfStr(&lambdaError);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1541]));
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -90395,7 +90574,7 @@ void ns14_propRewriteBody(Str* _sm_out, ns3_AstXmlNode* decl, Str* fileName, Lis
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     returnType = ns2_xmlChildPtr(decl, ns3_AstNodeKind::ReturnType);
@@ -90458,7 +90637,7 @@ void ns14_propRewriteBody(Str* _sm_out, ns3_AstXmlNode* decl, Str* fileName, Lis
     L10:;
     _sm_expr13 = simse_dictionaryOf<Str, ns3_AstXmlNode>();
     _sm_expr14 = List<Str>();
-    state = ns14_PropState{1, _sm_expr13, _sm_expr14, inner, __sm_stringTable[1540], 0, 0};
+    state = ns14_PropState{1, _sm_expr13, _sm_expr14, inner, __sm_stringTable[1541], 0, 0};
     _sm_base17 = &state;
     ns14_propCollectParams(_sm_base17, decl);
     ns2_xmlChildren(&_sm_expr15, body, ns3_AstNodeKind::Stmt);
@@ -90502,7 +90681,7 @@ void ns14_propRewriteBody(Str* _sm_out, ns3_AstXmlNode* decl, Str* fileName, Lis
     L12:;
     _sm_base33 = toArray(simse_addressOf(out));
     body->Children = _sm_base33;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90539,14 +90718,14 @@ void ns14_propRewriteDecl(Str* _sm_out, ns3_AstXmlNode* decl, Str* fileName, Lis
     if (!(_sm_expr3)) goto L6;
     ns14_propRewriteBody(&error, method, fileName, declarations);
     _sm_expr10 = simse_spanOfStr(&error);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr10), __sm_stringTable[1541]));
     if (_sm_expr3) goto L7;
     goto L5;
     L7:;
     *_sm_out = error;
     return;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90566,14 +90745,14 @@ void ns14_propRewriteModule(Str* _sm_out, ns3_AstXmlNode* module, Str* fileName,
     if (!(_sm_expr2)) goto L2;
     ns14_propRewriteDecl(&error, decl, fileName, declarations);
     _sm_expr3 = simse_spanOfStr(&error);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L3;
     goto L1;
     L3:;
     *_sm_out = error;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/parser/Propagate.kt
@@ -90652,10 +90831,10 @@ void ns16_profUnit(Str* _sm_out) {
     if (ns16_profNanosFlag) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1488];
+    *_sm_out = __sm_stringTable[1489];
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1492];
+    *_sm_out = __sm_stringTable[1493];
     return;
 }
 // src/profiling/Profiling.kt
@@ -90692,7 +90871,7 @@ void ns16_profPreludeText(Str* _sm_out) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     Str text;
@@ -90770,7 +90949,7 @@ void ns16_profNameTableText(Str* _sm_out, List<Str>* names) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     Str text;
@@ -90809,7 +90988,7 @@ void ns16_profPreamble(Str* _sm_out, Int index) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     __sm_catC0 = strCountDigits(index);
@@ -90872,7 +91051,7 @@ void ns17_resHexToBytes(Str* _sm_out, Str* hex) {
     Bool _sm_expr4;
     Span<Char> _sm_expr5;
     Char ch, _sm_expr14, byte;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     _sm_expr1 = simse_lenOf((*hex));
     _sm_expr2 = _sm_expr1 / 2;
     simse_str_reserve(out, _sm_expr2);
@@ -90948,7 +91127,7 @@ void ns17_resQuoteBinary(Str* _sm_out, Str* bytes) {
     Span_iterValues_yieldable<Char> _sm_for1;
     Bool _sm_expr4;
     Char high, mid, low;
-    out = __sm_stringTable[1471];
+    out = __sm_stringTable[1472];
     _sm_expr1 = simse_lenOf((*bytes));
     _sm_expr2 = _sm_expr1 + 2;
     simse_str_reserve(out, _sm_expr2);
@@ -91122,10 +91301,10 @@ void ns17_resParseText(List<ns17_ResourceItem>* _sm_out, Str* text) {
     ns17_ResMarked marked, markedKey;
     ns17_ResourceItem _sm_expr27, _sm_expr48;
     Char _sm_expr43;
-    _sm_base2 = __sm_stringTable[1473];
+    _sm_base2 = __sm_stringTable[1474];
     lines = split(text, &_sm_base2);
     entries = List<ns17_ResourceItem>();
-    section = __sm_stringTable[1540];
+    section = __sm_stringTable[1541];
     compileOnly = false;
     binary = false;
     i = 0;
@@ -91163,7 +91342,7 @@ void ns17_resParseText(List<ns17_ResourceItem>* _sm_out, Str* text) {
     L4:;
     _sm_base9 = (_sm_span188.ptr[i]);
     line = trim(simse_addressOf(_sm_base9));
-    _sm_base11 = __sm_stringTable[1514];
+    _sm_base11 = __sm_stringTable[1515];
     colon = indexOf(simse_addressOf(line), &_sm_base11);
     _sm_expr2 = colon <= 0;
     if (_sm_expr2) goto L8;
@@ -91206,7 +91385,7 @@ void ns17_resParseText(List<ns17_ResourceItem>* _sm_out, Str* text) {
     i = i + 1;
     goto L1;
     L11:;
-    value = __sm_stringTable[1540];
+    value = __sm_stringTable[1541];
     j = i + 1;
     _sm_span187 = simse_spanOf(&lines);
     L12:;
@@ -91502,7 +91681,7 @@ void ns17_resValueOf(Str* _sm_out, List<ns17_ResourceItem>* entries, Str* key) {
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/resources/Resources.kt
@@ -91533,7 +91712,7 @@ void ns17_resQuoteLiteral(Str* _sm_out, Str* text) {
     Span<Char> _sm_expr1;
     Span_iterValues_yieldable<Char> _sm_for13;
     Bool _sm_expr2;
-    out = __sm_stringTable[1471];
+    out = __sm_stringTable[1472];
     _sm_expr1 = simse_spanOfStr(text);
     _sm_for13 = iterValues(simse_addressOf(_sm_expr1));
     Char ch;
@@ -91711,7 +91890,7 @@ void ns18_asyncColor(List<Str>* _sm_out, List<ns3_AstXmlNode> functions, List<St
     L3:;
     _sm_expr4 = ns18_asyncName(fn);
     simse_list_append(asyncNames, _sm_expr4);
-    simse_list_append((*reasons), __sm_stringTable[1540]);
+    simse_list_append((*reasons), __sm_stringTable[1541]);
     goto L1;
     L2:;
     changed = true;
@@ -91787,7 +91966,7 @@ void ns18_asyncDump(List<ns3_AstXmlNode> functions, List<Str> asyncNames, List<S
     std::memcpy(__sm_catP, _sm_base3.data(), _sm_base3.size());
     _sm_base6 = simse_addressOf(reasons[i]);
     _sm_expr3 = simse_spanOfStr(_sm_base6);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -91867,7 +92046,7 @@ ns3_AstXmlNode* ns18_semaBaseDecl(Dictionary<Str, ns3_AstXmlNode>* types, ns3_As
     ns3_AstXmlNode* _sm_expr3;
     ns18_semaBaseName(&name, decl);
     _sm_expr1 = simse_spanOfStr(&name);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -91917,10 +92096,10 @@ Bool ns18_semDerivesFromName(Dictionary<Str, ns3_AstXmlNode>* types, Str* derive
     ns3_AstXmlNode* decl;
     ns3_AstNodeKind _sm_expr9, _sm_expr10;
     _sm_expr1 = simse_spanOfStr(derived);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     _sm_expr1 = simse_spanOfStr(base);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     _sm_expr5 = *derived;
     _sm_expr6 = *base;
@@ -92072,7 +92251,7 @@ void ns18_semClassTypeName(Str* _sm_out, Dictionary<Str, ns3_AstXmlNode>* types,
     if (_sm_expr1) goto L6;
     goto L7;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L7:;
     name = *(ns2_xmlAttr(&current, ns3_AstNodeAttributeKind::Name));
@@ -92085,13 +92264,13 @@ void ns18_semClassTypeName(Str* _sm_out, Dictionary<Str, ns3_AstXmlNode>* types,
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L10:;
     *_sm_out = name;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/Inherit.kt
@@ -92116,7 +92295,7 @@ void ns18_checkInheritance(ns18_Analyzer* self, ns3_AstXmlNode* decl) {
     name = *(ns2_xmlAttr(decl, ns3_AstNodeAttributeKind::Name));
     ns18_semaBaseName(&baseName, decl);
     _sm_expr1 = simse_spanOfStr(&baseName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -92246,7 +92425,7 @@ void ns18_checkInheritance(ns18_Analyzer* self, ns3_AstXmlNode* decl) {
     guard = 0;
     L19:;
     _sm_expr1 = simse_spanOfStr(&current);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L26;
     goto L20;
     L26:;
@@ -93063,7 +93242,7 @@ void ns18_semLambdaFieldOwner(ns3_AstXmlNode* _sm_out, ns18_SemFacts* facts, Str
     Int _sm_expr9;
     ns3_AstXmlNode _sm_expr11, _sm_expr15;
     Span<Char> _sm_expr13;
-    agreed = __sm_stringTable[1540];
+    agreed = __sm_stringTable[1541];
     _sm_expr1 = simse_dict_keys((*(simse_addressOf(facts->types))));
     _sm_expr2 = simse_spanOf(&_sm_expr1);
     _sm_for9 = iter(simse_addressOf(_sm_expr2));
@@ -93088,7 +93267,7 @@ void ns18_semLambdaFieldOwner(ns3_AstXmlNode* _sm_out, ns18_SemFacts* facts, Str
     _sm_expr3 = ns2_xmlIsEmpty(&_sm_expr11);
     if (_sm_expr3) goto L1;
     _sm_expr13 = simse_spanOfStr(&agreed);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]);
     if (_sm_expr3) goto L10;
     goto L11;
     L10:;
@@ -93100,7 +93279,7 @@ void ns18_semLambdaFieldOwner(ns3_AstXmlNode* _sm_out, ns18_SemFacts* facts, Str
     return;
     L2:;
     _sm_expr13 = simse_spanOfStr(&agreed);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]);
     if (_sm_expr3) goto L13;
     goto L14;
     L13:;
@@ -93409,7 +93588,7 @@ void ns18_semProtocolConstraintOf(ns18_ProtocolConstraint* _sm_out, Span<Char>* 
     Span<Char> _sm_expr1, _sm_expr4;
     Str _sm_expr2, _sm_expr5;
     ns18_ProtocolConstraint _sm_expr6;
-    at = indexOfView(item, __sm_stringTable[1514]);
+    at = indexOfView(item, __sm_stringTable[1515]);
     _sm_expr1 = slice(item, 0, at);
     _sm_expr2 = toString(simse_addressOf(_sm_expr1));
     _sm_expr3 = at + 1;
@@ -93440,7 +93619,7 @@ void ns18_semProtocolConstraints(List<ns18_ProtocolConstraint>* _sm_out, ns3_Ast
     L2:;
     raw = *(ns2_xmlAttr(decl, ns3_AstNodeAttributeKind::Protocols));
     _sm_expr3 = simse_spanOfStr(&raw);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]);
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -93448,7 +93627,7 @@ void ns18_semProtocolConstraints(List<ns18_ProtocolConstraint>* _sm_out, ns3_Ast
     *_sm_out = _sm_expr2;
     return;
     L4:;
-    _sm_expr6 = ns12_splitIter(simse_addressOf(raw), __sm_stringTable[1508]);
+    _sm_expr6 = ns12_splitIter(simse_addressOf(raw), __sm_stringTable[1509]);
     _sm_base3 = ns18_semProtocolConstraints_closure1{};
     _sm_expr7 = ns12_where<Span<Char>, ns12_Str_splitIter_yieldable_StrView>(simse_addressOf(_sm_expr6), _sm_base3);
     _sm_base4 = ns18_semProtocolConstraints_closure2{};
@@ -93482,7 +93661,7 @@ void ns18_semProtocolSubject(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     ns2_xmlKind(&_sm_expr2, &receiver);
@@ -93491,7 +93670,7 @@ void ns18_semProtocolSubject(Str* _sm_out, ns3_AstXmlNode* decl) {
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr5 = ns2_xmlAttr(&receiver, ns3_AstNodeAttributeKind::Name);
@@ -94319,7 +94498,7 @@ void ns18_semaTypeText(Str* _sm_out, ns3_AstXmlNode* node) {
     *_sm_out = _sm_expr10;
     return;
     L19:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
 }
 // src/sema/Sema.kt
@@ -94363,7 +94542,7 @@ void ns18_semaTypeTextList(Str* _sm_out, List<ns3_AstXmlNode>* types) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    simse_str_appendStr(out, __sm_stringTable[1438]);
+    simse_str_appendStr(out, __sm_stringTable[1439]);
     L8:;
     _sm_base5 = (_sm_span195.ptr[i]);
     simse_str_appendStr(out, _sm_base5);
@@ -94401,7 +94580,7 @@ void ns18_newAnalyzer(ns18_Analyzer* _sm_out, List<ns18_SemaInput>* inputs) {
     ns18_semNewFacts(&_sm_expr14);
     _sm_expr15 = Dictionary<Str, ns3_AstXmlNode>();
     _sm_base1 = *(inputs);
-    _sm_expr16 = ns18_Analyzer{_sm_base1, __sm_stringTable[1540], _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, 0, _sm_expr12, _sm_expr13, _sm_expr14, _sm_expr15, true};
+    _sm_expr16 = ns18_Analyzer{_sm_base1, __sm_stringTable[1541], _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, 0, _sm_expr12, _sm_expr13, _sm_expr14, _sm_expr15, true};
     *_sm_out = _sm_expr16;
     return;
 }
@@ -94779,7 +94958,7 @@ void ns18_semArmBuilder(Str* _sm_out, Str* baseName, Str* calleeName) {
     goto L8;
     L9:;
     _sm_expr1 = simse_spanOfStr(calleeName);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1489]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1490]);
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
@@ -94799,7 +94978,7 @@ void ns18_semArmBuilder(Str* _sm_out, Str* baseName, Str* calleeName) {
     *_sm_out = __sm_stringTable[768];
     return;
     L11:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/SemaAnalyze.kt
@@ -94849,7 +95028,7 @@ void ns18_expandResOptCtor(ns18_Analyzer* self, ns3_AstXmlNode* call) {
     member = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
     ns18_semArmBuilder(&symbol, &owner, &member);
     _sm_expr10 = simse_spanOfStr(&symbol);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr10), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr10), __sm_stringTable[1541]);
     if (_sm_expr3) goto L8;
     goto L9;
     L8:;
@@ -94923,7 +95102,7 @@ void ns18_expandResOptMember(ns18_Analyzer* self, ns3_AstXmlNode* call) {
     return;
     L9:;
     owner = *(ns2_xmlAttr(&unionDecl, ns3_AstNodeAttributeKind::Name));
-    target = __sm_stringTable[1540];
+    target = __sm_stringTable[1541];
     _sm_expr4 = simse_spanOfStr(&owner);
     _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1381]);
     if (_sm_expr3) goto L12;
@@ -94995,7 +95174,7 @@ void ns18_expandResOptMember(ns18_Analyzer* self, ns3_AstXmlNode* call) {
     target = __sm_stringTable[681];
     L29:;
     _sm_expr4 = simse_spanOfStr(&target);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[1541]);
     if (_sm_expr3) goto L31;
     goto L32;
     L31:;
@@ -95194,7 +95373,7 @@ void ns18_unionArmList(Str* _sm_out, ns3_AstXmlNode* decl) {
     simse_list_append(arms, _sm_base4);
     goto L1;
     L2:;
-    _sm_base7 = __sm_stringTable[1438];
+    _sm_base7 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr5, &arms, &_sm_base7);
     *_sm_out = _sm_expr5;
     return;
@@ -95638,7 +95817,7 @@ void ns18_checkProtocolConstraints(ns18_Analyzer* self, ns3_AstXmlNode* decl) {
     goto L19;
     L20:;
     _sm_expr22 = simse_spanOfStr(&method);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr22), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr22), __sm_stringTable[1541]));
     if (_sm_expr2) goto L18;
     goto L19;
     L18:;
@@ -96239,7 +96418,7 @@ void ns18_analyzeDestructuring(ns18_Analyzer* self, ns3_AstXmlNode* stmt, ns3_As
     L1:;
     ns18_analyzeExpr(self, init);
     L2:;
-    _sm_base2 = __sm_stringTable[1508];
+    _sm_base2 = __sm_stringTable[1509];
     binders = split(destructures, &_sm_base2);
     _sm_expr3 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::IsVar);
     _sm_base4 = *(_sm_expr3);
@@ -96259,7 +96438,7 @@ void ns18_analyzeDestructuring(ns18_Analyzer* self, ns3_AstXmlNode* stmt, ns3_As
     if (!(_sm_expr1)) goto L6;
     binder = simse_addressOf(binders[_sm_i_2]);
     _sm_expr9 = simse_spanOfStr(binder);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1531]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1532]));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -96412,7 +96591,7 @@ void ns18_analyzeDestructuring(ns18_Analyzer* self, ns3_AstXmlNode* stmt, ns3_As
     if (!(_sm_expr1)) goto L24;
     _sm_binder_2 = simse_addressOf(binders[i]);
     _sm_expr9 = simse_spanOfStr(_sm_binder_2);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1531]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr9), __sm_stringTable[1532]));
     if (_sm_expr1) goto L25;
     goto L26;
     L25:;
@@ -96451,7 +96630,7 @@ void ns18_analyzeStmt(ns18_Analyzer* self, ns3_AstXmlNode* stmt) {
     init = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Init);
     destructures = *(ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Destructures));
     _sm_expr3 = simse_spanOfStr(&destructures);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -96497,7 +96676,7 @@ void ns18_analyzeStmt(ns18_Analyzer* self, ns3_AstXmlNode* stmt) {
     _sm_expr15 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Name);
     ns14_forItemMachine(&slotMachine, _sm_expr15);
     _sm_expr3 = simse_spanOfStr(&slotMachine);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L15;
     goto L18;
     L15:;
@@ -96942,10 +97121,10 @@ void ns18_analyzeExpr(ns18_Analyzer* self, ns3_AstXmlNode* expr) {
     L50:;
     op = *(ns2_xmlAttr(expr, ns3_AstNodeAttributeKind::Op));
     _sm_expr52 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr52), __sm_stringTable[1457]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr52), __sm_stringTable[1458]);
     if (_sm_expr2) goto L54;
     _sm_expr52 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr52), __sm_stringTable[1425]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr52), __sm_stringTable[1426]);
     if (_sm_expr2) goto L54;
     goto L52;
     L54:;
@@ -97205,7 +97384,7 @@ void ns18_checkHandleArgument(ns18_Analyzer* self, Str* callee, ns3_AstXmlNode* 
     return;
     L10:;
     ns18_semPointee(&pointee, param);
-    pointeeText = __sm_stringTable[1526];
+    pointeeText = __sm_stringTable[1527];
     _sm_expr2 = ns2_xmlIsEmpty(&pointee);
     _sm_expr8 = !_sm_expr2;
     if (_sm_expr8) goto L12;
@@ -97285,7 +97464,7 @@ void ns18_semaParamCountsText(Str* _sm_out, List<ns3_AstXmlNode>* overloads, Boo
     simse_list_append(counts, countText);
     goto L1;
     L2:;
-    _sm_base5 = __sm_stringTable[1438];
+    _sm_base5 = __sm_stringTable[1439];
     ns2_joinStrs(&_sm_expr8, &counts, &_sm_base5);
     *_sm_out = _sm_expr8;
     return;
@@ -97304,7 +97483,7 @@ Bool ns18_isViewType(ns18_Analyzer* self, ns3_AstXmlNode* typeNode) {
     L1:;
     return true;
     L2:;
-    name = __sm_stringTable[1540];
+    name = __sm_stringTable[1541];
     ns2_xmlKind(&_sm_expr2, typeNode);
     _sm_expr3 = ns3_AstNodeCategory::TypeNamed;
     _sm_expr1 = _sm_expr2 == _sm_expr3;
@@ -97316,7 +97495,7 @@ Bool ns18_isViewType(ns18_Analyzer* self, ns3_AstXmlNode* typeNode) {
     guard = 0;
     L5:;
     _sm_expr5 = simse_spanOfStr(&name);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr5), __sm_stringTable[1541]));
     if (_sm_expr1) goto L20;
     goto L6;
     L20:;
@@ -97717,7 +97896,7 @@ void ns18_checkCallArity(ns18_Analyzer* self, ns3_AstXmlNode* call) {
     L25:;
     ns18_semaParamCountsText(&counts, overloads, generic, typeArgCount);
     _sm_expr35 = simse_spanOfStr(&counts);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr35), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr35), __sm_stringTable[1541]));
     if (_sm_expr1) goto L38;
     goto L39;
     L38:;
@@ -98427,7 +98606,7 @@ void ns18_checkForIterable(ns18_Analyzer* self, ns3_AstXmlNode* stmt) {
     return;
     L15:;
     ns18_spanConversion(&_sm_expr20, self, &receiverType);
-    _sm_expr1 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr20))), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr20))), __sm_stringTable[1541]));
     if (_sm_expr1) goto L16;
     goto L17;
     L16:;
@@ -98571,7 +98750,7 @@ void ns18_spanConversion(Str* _sm_out, ns18_Analyzer* self, ns3_AstXmlNode* rece
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     name = *(ns2_xmlAttr(&outer, ns3_AstNodeAttributeKind::Name));
@@ -98599,7 +98778,7 @@ void ns18_spanConversion(Str* _sm_out, ns18_Analyzer* self, ns3_AstXmlNode* rece
     *_sm_out = __sm_stringTable[926];
     return;
     L9:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/SemaCall.kt
@@ -98677,7 +98856,7 @@ void ns18_spanForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int index)
     L13:;
     ns18_spanConversion(&conversion, self, &receiverType);
     _sm_expr12 = simse_spanOfStr(&conversion);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr12), __sm_stringTable[1541]);
     if (_sm_expr3) goto L15;
     goto L16;
     L15:;
@@ -98793,7 +98972,7 @@ void ns18_semaTraceLine(Str* _sm_out, ns3_AstXmlNode* node) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1519];
+    *_sm_out = __sm_stringTable[1520];
     return;
     L2:;
     _sm_expr2 = toString(simse_addressOf(line));
@@ -98954,7 +99133,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     _sm_expr8 = ns18_semaWalkRefuse(self, __sm_stringTable[316], machineName, machineDecl);
     return _sm_expr8;
     L12:;
-    root = __sm_stringTable[1540];
+    root = __sm_stringTable[1541];
     _sm_expr3 = !isRange;
     if (_sm_expr3) goto L15;
     goto L19;
@@ -99037,7 +99216,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     std::memcpy(__sm_catP, _sm_expr52.data(), _sm_expr52.size());
     elementAt = 0;
     ns18_semaForElementBinding(&_sm_expr53, simse_addressOf(body[0]), &machineName);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr53))), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr53))), __sm_stringTable[1541]);
     if (_sm_expr3) goto L34;
     goto L35;
     L34:;
@@ -99049,7 +99228,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L36;
     ns18_semaForElementBinding(&_sm_expr52, simse_addressOf(body[1]), &machineName);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr52))), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr52))), __sm_stringTable[1541]);
     if (_sm_expr3) goto L36;
     goto L37;
     L36:;
@@ -99088,7 +99267,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     L45:;
     if (isRange) goto L53;
     _sm_expr19 = simse_spanOfStr(&root);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1541]));
     if (_sm_expr3) goto L47;
     goto L53;
     L47:;
@@ -99263,12 +99442,12 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     ns18_semaWalkSetChild(realCounter, ns3_AstNodeKind::Init, _sm_expr102);
     L69:;
     condMember = __sm_stringTable[1404];
-    condOp = __sm_stringTable[1516];
+    condOp = __sm_stringTable[1517];
     if (isRange) goto L72;
     goto L73;
     L72:;
-    condMember = __sm_stringTable[1491];
-    condOp = __sm_stringTable[1455];
+    condMember = __sm_stringTable[1492];
+    condOp = __sm_stringTable[1456];
     L73:;
     ns18_semaWalkNameExpr(&_sm_expr103, &stepName, line, column);
     ns18_semaWalkMemberExpr(&_sm_expr104, &walkName, &condMember, line, column);
@@ -99326,7 +99505,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     ns18_semaWalkNameExpr(&_sm_expr114, &stepName, line, column);
     _sm_base76 = __sm_stringTable[1321];
     ns18_semaWalkMemberExpr(&_sm_expr115, &walkName, &_sm_base76, line, column);
-    ns18_semaWalkBinaryExpr(&indexInit, __sm_stringTable[1509], _sm_expr114, _sm_expr115, line, column);
+    ns18_semaWalkBinaryExpr(&indexInit, __sm_stringTable[1510], _sm_expr114, _sm_expr115, line, column);
     L88:;
     ns18_semaWalkSetChild(realIndexDecl, ns3_AstNodeKind::Init, indexInit);
     ns18_semaWalkReorderIndexedBody(realBody);
@@ -99335,7 +99514,7 @@ Int ns18_forWalkAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_AstX
     ns18_semaWalkNameExpr(&_sm_expr116, &stepName, line, column);
     ns18_semaWalkNameExpr(&_sm_expr117, &stepName, line, column);
     ns18_semaWalkIntLit(&_sm_expr118, 1, line, column);
-    ns18_semaWalkBinaryExpr(&_sm_expr119, __sm_stringTable[1507], _sm_expr117, _sm_expr118, line, column);
+    ns18_semaWalkBinaryExpr(&_sm_expr119, __sm_stringTable[1508], _sm_expr117, _sm_expr118, line, column);
     ns18_semaWalkAssignStmt(&_sm_expr120, _sm_expr116, _sm_expr119, line, column);
     ns18_semaStmtInsertAfter(realBody, _sm_expr120);
     L89:;
@@ -99558,7 +99737,7 @@ void ns18_semaForElementBinding(Str* _sm_out, ns3_AstXmlNode* stmt, Str* machine
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     init = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Init);
@@ -99568,7 +99747,7 @@ void ns18_semaForElementBinding(Str* _sm_out, ns3_AstXmlNode* stmt, Str* machine
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     _sm_expr7 = ns2_xmlAttr(init, ns3_AstNodeAttributeKind::Name);
@@ -99578,7 +99757,7 @@ void ns18_semaForElementBinding(Str* _sm_out, ns3_AstXmlNode* stmt, Str* machine
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     _sm_expr10 = ns2_xmlAttr(stmt, ns3_AstNodeAttributeKind::Name);
@@ -99597,7 +99776,7 @@ void ns18_semaForElementSlot(Str* _sm_out, ns3_AstXmlNode* stmt) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     init = ns2_xmlChildPtr(stmt, ns3_AstNodeKind::Init);
@@ -99607,16 +99786,16 @@ void ns18_semaForElementSlot(Str* _sm_out, ns3_AstXmlNode* stmt) {
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L4:;
     initName = *(ns2_xmlAttr(init, ns3_AstNodeAttributeKind::Name));
     ns14_forItemMachine(&_sm_expr7, &initName);
-    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr7))), __sm_stringTable[1541]);
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
     *_sm_out = initName;
@@ -99987,7 +100166,7 @@ void ns18_semaWalkAssignStmt(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode target, ns3
     Array<ns3_AstXmlNode> _sm_expr2;
     ns3_AstXmlNode node;
     ns18_semaWalkPos(&attrs, line, column);
-    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1517]};
+    _sm_expr1 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Op, __sm_stringTable[1518]};
     simse_list_append(attrs, _sm_expr1);
     _sm_expr2 = Array<ns3_AstXmlNode>();
     node = ns3_AstXmlNode{ns3_AstNodeKind::Stmt, ns3_AstNodeCategory::StmtAssign, attrs, _sm_expr2};
@@ -100268,10 +100447,10 @@ void ns18_checkExtensionCallArity(ns18_Analyzer* self, ns3_AstXmlNode* call) {
     if (compatible) goto L26;
     goto L27;
     L26:;
-    _sm_base25 = __sm_stringTable[1438];
+    _sm_base25 = __sm_stringTable[1439];
     ns2_joinStrs(&counts, &valueCounts, &_sm_base25);
     _sm_expr24 = simse_spanOfStr(&counts);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]));
     if (_sm_expr3) goto L28;
     goto L29;
     L28:;
@@ -100474,7 +100653,7 @@ void ns18_promoteForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int ind
     ns2_xmlChildren(&body, _sm_expr23, ns3_AstNodeKind::Stmt);
     ns18_loopElementName(&elementName, self, &body, &machineName);
     _sm_expr24 = simse_spanOfStr(&elementName);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]);
     if (_sm_expr3) goto L19;
     goto L20;
     L19:;
@@ -100644,14 +100823,14 @@ void ns18_loopElementName(Str* _sm_out, ns18_Analyzer* self, List<ns3_AstXmlNode
     if (!(_sm_expr2)) goto L2;
     ns18_semaForElementBinding(&bound, stmt, machineName);
     _sm_expr3 = simse_spanOfStr(&bound);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[1541]));
     if (_sm_expr2) goto L3;
     goto L1;
     L3:;
     *_sm_out = bound;
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/SemaCall.kt
@@ -100690,7 +100869,7 @@ void ns18_promotePlaceAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int i
     L4:;
     name = *(ns2_xmlAttr(decl, ns3_AstNodeAttributeKind::Name));
     _sm_expr6 = simse_spanOfStr(&name);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]);
     if (_sm_expr3) goto L5;
     _sm_base7 = __sm_stringTable[1304];
     _sm_expr3 = startsWith(simse_addressOf(name), &_sm_base7);
@@ -100722,7 +100901,7 @@ void ns18_promotePlaceAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int i
     L11:;
     ns18_placeRootName(&root, self, init);
     _sm_expr6 = simse_spanOfStr(&root);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]);
     if (_sm_expr3) goto L13;
     goto L14;
     L13:;
@@ -100948,7 +101127,7 @@ void ns18_semaSpanBinding(ns3_AstXmlNode* _sm_out, ns18_Analyzer* self, Str root
     std::memcpy(__sm_catP, "_sm_span", 8);
     __sm_catP = __sm_catP + 8;
     strAddInt(__sm_catP, ((*&ns18_semaSpanHoistId)), __sm_catC0);
-    ns18_semaSpanBuffer(&init, root, conversion, line, column, __sm_stringTable[1540]);
+    ns18_semaSpanBuffer(&init, root, conversion, line, column, __sm_stringTable[1541]);
     _sm_base4 = &init;
     ns18_exprType(&spanType, self, _sm_base4);
     _sm_expr2 = ns2_xmlIsEmpty(&spanType);
@@ -101168,7 +101347,7 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     L30:;
     ns18_spanConversion(&conversion, self, &rootType);
     _sm_expr13 = simse_spanOfStr(&conversion);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1540]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr13), __sm_stringTable[1541]);
     if (_sm_expr3) goto L31;
     goto L32;
     L31:;
@@ -101276,14 +101455,14 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     L45:;
     _sm_base59 = cond;
     _sm_base60 = *(root);
-    ns18_semaSpanRewrite(self, _sm_base59, _sm_base60, conversion, __sm_stringTable[1540]);
+    ns18_semaSpanRewrite(self, _sm_base59, _sm_base60, conversion, __sm_stringTable[1541]);
     _sm_expr42 = simse_spanOf(&body);
     _sm_for24 = iter(simse_addressOf(_sm_expr42));
     L50:;
     _sm_expr3 = tryAdvance(&_sm_for24, &_sm_stmt_3);
     if (!(_sm_expr3)) goto L51;
     _sm_base62 = *(root);
-    ns18_semaSpanRewrite(self, _sm_stmt_3, _sm_base62, conversion, __sm_stringTable[1540]);
+    ns18_semaSpanRewrite(self, _sm_stmt_3, _sm_base62, conversion, __sm_stringTable[1541]);
     goto L50;
     L51:;
     _sm_base64 = __sm_stringTable[1339];
@@ -101424,7 +101603,7 @@ void ns18_semaSpanCollectIndexRoots(ns3_AstXmlNode node, List<Str>* roots) {
     L3:;
     name = *(ns2_xmlAttr(receiver, ns3_AstNodeAttributeKind::Name));
     _sm_expr7 = simse_spanOfStr(&name);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr3) goto L7;
     goto L6;
     L7:;
@@ -101582,7 +101761,7 @@ void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int 
     Str _sm_expr5, _sm_expr7, _sm_expr11, _sm_expr13, _sm_expr18, _sm_expr20;
     Array<ns3_AstXmlNode> _sm_expr9, _sm_expr15, _sm_expr17;
     _sm_expr1 = simse_spanOfStr(&slot);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -101667,13 +101846,13 @@ void ns18_placeRootName(Str* _sm_out, ns18_Analyzer* self, ns3_AstXmlNode* place
     if (_sm_expr1) goto L8;
     goto L1;
     L8:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L6:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/SemaCollect.kt
@@ -101945,36 +102124,36 @@ void ns18_semBinaryOperatorName(Str* _sm_out, Str* op) {
     Span<Char> _sm_expr1;
     Bool _sm_expr2;
     _sm_expr1 = simse_spanOfStr(op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1516]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1517]);
     if (_sm_expr2) goto L1;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1455]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1456]);
     if (_sm_expr2) goto L1;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1518]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1519]);
     if (_sm_expr2) goto L1;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1458]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1459]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
     *_sm_out = __sm_stringTable[910];
     return;
     L2:;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1457]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1458]);
     if (_sm_expr2) goto L6;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1425]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1426]);
     if (_sm_expr2) goto L6;
     goto L7;
     L6:;
     *_sm_out = __sm_stringTable[1138];
     return;
     L7:;
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1507]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1508]);
     if (_sm_expr2) goto L9;
     goto L10;
     L9:;
     *_sm_out = __sm_stringTable[1336];
     return;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
 }
 // src/sema/SemaCollect.kt
@@ -102082,7 +102261,7 @@ void ns18_checkOperatorReturn(ns18_Analyzer* self, ns3_AstXmlNode* decl, Str* na
     ns3_AstXmlNode resolved;
     ns3_AstNodeCategory _sm_expr9, _sm_expr10;
     ns3_AstNodeKind _sm_expr13, _sm_expr14;
-    want = __sm_stringTable[1540];
+    want = __sm_stringTable[1541];
     _sm_expr1 = simse_spanOfStr(name);
     _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[910]);
     if (_sm_expr2) goto L1;
@@ -102098,7 +102277,7 @@ void ns18_checkOperatorReturn(ns18_Analyzer* self, ns3_AstXmlNode* decl, Str* na
     want = __sm_stringTable[1282];
     L4:;
     _sm_expr1 = simse_spanOfStr(&want);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr1), __sm_stringTable[1541]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -103220,7 +103399,7 @@ void ns18_buildOracleFacts(ns18_SemFacts* _sm_out, ns18_Analyzer* self, Dictiona
     if (!(_sm_expr2)) goto L5;
     _sm_base10 = simse_addressOf(facts.functions);
     index = simse_lenOf((*_sm_base10));
-    pkgName = __sm_stringTable[1540];
+    pkgName = __sm_stringTable[1541];
     _sm_expr2 = pkgNames != nullptr;
     if (_sm_expr2) goto L11;
     goto L10;
@@ -103239,7 +103418,7 @@ void ns18_buildOracleFacts(ns18_SemFacts* _sm_out, ns18_Analyzer* self, Dictiona
     _sm_expr16 = ns2_xmlAttr(overload, ns3_AstNodeAttributeKind::IsNative);
     _sm_base15 = *(_sm_expr16);
     _sm_expr17 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base15))), __sm_stringTable[1350]);
-    _sm_base20 = __sm_stringTable[1540];
+    _sm_base20 = __sm_stringTable[1541];
     ns18_semFnFact(&_sm_expr18, overload, _sm_expr14, &_sm_expr15, &fnName, &pkgName, _sm_expr17, &_sm_base20);
     simse_list_append((*_sm_base10), _sm_expr18);
     ns2_xmlChildren(&params, overload, ns3_AstNodeKind::Param);
@@ -103483,7 +103662,7 @@ void ns18_semaClosestName(Str* _sm_out, Str* name, List<Str>* candidates) {
     Span_iter_yieldable<Str> _sm_for26;
     Bool _sm_expr2;
     Span<Char> _sm_expr10;
-    best = __sm_stringTable[1540];
+    best = __sm_stringTable[1541];
     bestPrefix = 0;
     bestGap = 0;
     _sm_expr1 = simse_spanOf(candidates);
@@ -103516,7 +103695,7 @@ void ns18_semaClosestName(Str* _sm_out, Str* name, List<Str>* candidates) {
     goto L10;
     L12:;
     _sm_expr10 = simse_spanOfStr(&best);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr10), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr10), __sm_stringTable[1541]);
     if (_sm_expr2) goto L9;
     goto L10;
     L9:;
@@ -103555,7 +103734,7 @@ Bool ns18_declaresFunctionAnywhere(ns18_Analyzer* self, Str* name) {
     L1:;
     _sm_expr2 = tryAdvance(&_sm_for27, &key);
     if (!(_sm_expr2)) goto L2;
-    _sm_base4 = __sm_stringTable[1538];
+    _sm_base4 = __sm_stringTable[1539];
     bar = lastIndexOf(key, &_sm_base4);
     _sm_expr2 = bar >= 0;
     if (_sm_expr2) goto L5;
@@ -103589,7 +103768,7 @@ void ns18_declaredFunctionNames(List<Str>* _sm_out, ns18_Analyzer* self) {
     L1:;
     _sm_expr2 = tryAdvance(&_sm_for28, &key);
     if (!(_sm_expr2)) goto L2;
-    _sm_base4 = __sm_stringTable[1538];
+    _sm_base4 = __sm_stringTable[1539];
     bar = lastIndexOf(key, &_sm_base4);
     _sm_expr2 = bar < 0;
     if (_sm_expr2) goto L1;
@@ -103631,7 +103810,7 @@ void ns18_diagUnknownFunction(ns18_Analyzer* self, Str* name, Int line, Int colu
     ns18_declaredFunctionNames(&candidates, self);
     ns18_semaClosestName(&closest, name, &candidates);
     _sm_expr2 = simse_spanOfStr(&closest);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1541]));
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -103689,7 +103868,7 @@ void ns18_checkTypeName(ns18_Analyzer* self, Str* name, Int line, Int column) {
     *__sm_catP = (char) ('\'');
     ns18_semaClosestName(&closest, name, &candidates);
     _sm_expr7 = simse_spanOfStr(&closest);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -103929,7 +104108,7 @@ void ns18_tcArticleText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1533];
+    *_sm_out = __sm_stringTable[1534];
     return;
     L2:;
     name = *(ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name));
@@ -103938,7 +104117,7 @@ void ns18_tcArticleText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr2) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1533];
+    *_sm_out = __sm_stringTable[1534];
     return;
     L5:;
     first = name[0];
@@ -103952,10 +104131,10 @@ void ns18_tcArticleText(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr2) goto L6;
     goto L7;
     L6:;
-    *_sm_out = __sm_stringTable[1478];
+    *_sm_out = __sm_stringTable[1479];
     return;
     L7:;
-    *_sm_out = __sm_stringTable[1533];
+    *_sm_out = __sm_stringTable[1534];
     return;
 }
 // src/sema/TypeCheck.kt
@@ -104204,12 +104383,12 @@ Bool ns18_semArgumentReaches(ns3_AstXmlNode* callee, ns3_AstXmlNode* param, ns3_
     ns18_semClassTypeName(&givenName, types, &givenR);
     ns18_semClassTypeName(&wantedName, types, &wantedR);
     _sm_expr30 = simse_spanOfStr(&givenName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr30), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr30), __sm_stringTable[1541]));
     if (_sm_expr1) goto L33;
     goto L31;
     L33:;
     _sm_expr30 = simse_spanOfStr(&wantedName);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr30), __sm_stringTable[1540]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr30), __sm_stringTable[1541]));
     if (_sm_expr1) goto L32;
     goto L31;
     L32:;
@@ -105036,7 +105215,7 @@ void ns18_semNumericName(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     name = *(ns2_xmlAttr(&base, ns3_AstNodeAttributeKind::Name));
@@ -105045,7 +105224,7 @@ void ns18_semNumericName(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L4;
     goto L5;
     L4:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L5:;
     *_sm_out = name;
@@ -106293,7 +106472,7 @@ void ns18_semOuterTypeName(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L2:;
     node = *(typeNode);
@@ -106325,7 +106504,7 @@ void ns18_semOuterTypeName(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L10;
     goto L11;
     L10:;
-    *_sm_out = __sm_stringTable[1540];
+    *_sm_out = __sm_stringTable[1541];
     return;
     L11:;
     _sm_expr11 = ns2_xmlAttr(&node, ns3_AstNodeAttributeKind::Name);
@@ -106400,7 +106579,7 @@ void ns18_semMachineType(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* ret, ns18_SemF
     __sm_catP = __sm_catP + fnNameText.size();
     std::memcpy(__sm_catP, "_yieldable", 10);
     _sm_expr11 = simse_spanOfStr(&outer);
-    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1540]));
+    _sm_expr3 = (!equals(simse_addressOf(_sm_expr11), __sm_stringTable[1541]));
     if (_sm_expr3) goto L11;
     goto L12;
     L11:;
@@ -106457,7 +106636,7 @@ void ns18_semMachineParamSuffix(Str* _sm_out, ns3_AstXmlNode* decl) {
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for13;
     Bool _sm_expr3;
     ns3_AstXmlNode* _sm_expr5;
-    out = __sm_stringTable[1540];
+    out = __sm_stringTable[1541];
     ns2_xmlChildren(&_sm_expr1, decl, ns3_AstNodeKind::Param);
     _sm_expr2 = simse_spanOf(&_sm_expr1);
     _sm_for13 = iter(simse_addressOf(_sm_expr2));
@@ -106495,7 +106674,7 @@ void ns18_semTypeMangle(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    *_sm_out = __sm_stringTable[1536];
+    *_sm_out = __sm_stringTable[1537];
     return;
     L2:;
     ns2_xmlKind(&kind, typeNode);
@@ -106509,11 +106688,11 @@ void ns18_semTypeMangle(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     L3:;
     ns18_semOuterTypeName(&name, typeNode);
     _sm_expr6 = simse_spanOfStr(&name);
-    _sm_expr1 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1541]);
     if (_sm_expr1) goto L6;
     goto L7;
     L6:;
-    *_sm_out = __sm_stringTable[1536];
+    *_sm_out = __sm_stringTable[1537];
     return;
     L7:;
     *_sm_out = name;
@@ -106579,7 +106758,7 @@ void ns18_semTypeMangle(Str* _sm_out, ns3_AstXmlNode* typeNode) {
     *_sm_out = _sm_expr12;
     return;
     L15:;
-    *_sm_out = __sm_stringTable[1535];
+    *_sm_out = __sm_stringTable[1536];
     return;
 }
 // src/sema/TypeInfer.kt
@@ -106599,7 +106778,7 @@ Bool ns18_semMachineReceiver(ns3_AstXmlNode* receiver) {
     if (!(_sm_expr1)) goto _sm_sc1;
     _sm_expr7 = ns2_xmlAttr(receiver, ns3_AstNodeAttributeKind::Name);
     _sm_base2 = *(_sm_expr7);
-    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1540]);
+    _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base2))), __sm_stringTable[1541]);
     _sm_expr1 = _sm_expr2;
     _sm_sc1:;
     return _sm_expr1;
@@ -107994,7 +108173,7 @@ void ns18_memberReturn(ns3_AstXmlNode* _sm_out, ns18_SemInfer* self, ns3_AstXmlN
     goto L54;
     L58:;
     _sm_expr38 = simse_spanOfStr(&calleeText);
-    _sm_expr3 = equals(simse_addressOf(_sm_expr38), __sm_stringTable[1489]);
+    _sm_expr3 = equals(simse_addressOf(_sm_expr38), __sm_stringTable[1490]);
     if (_sm_expr3) goto L53;
     _sm_expr38 = simse_spanOfStr(&calleeText);
     _sm_expr3 = equals(simse_addressOf(_sm_expr38), __sm_stringTable[1397]);
@@ -109224,28 +109403,28 @@ ns3_AstXmlNode ns18_infer(ns18_SemInfer* self, ns3_AstXmlNode* e) {
     L140:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1457]);
-    if (_sm_expr2) goto L142;
-    _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1425]);
-    if (_sm_expr2) goto L142;
-    _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1516]);
-    if (_sm_expr2) goto L142;
-    _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1518]);
-    if (_sm_expr2) goto L142;
-    _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1455]);
-    if (_sm_expr2) goto L142;
-    _sm_expr24 = simse_spanOfStr(&op);
     _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1458]);
     if (_sm_expr2) goto L142;
     _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1430]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1426]);
     if (_sm_expr2) goto L142;
     _sm_expr24 = simse_spanOfStr(&op);
-    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1496]);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1517]);
+    if (_sm_expr2) goto L142;
+    _sm_expr24 = simse_spanOfStr(&op);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1519]);
+    if (_sm_expr2) goto L142;
+    _sm_expr24 = simse_spanOfStr(&op);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1456]);
+    if (_sm_expr2) goto L142;
+    _sm_expr24 = simse_spanOfStr(&op);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1459]);
+    if (_sm_expr2) goto L142;
+    _sm_expr24 = simse_spanOfStr(&op);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1431]);
+    if (_sm_expr2) goto L142;
+    _sm_expr24 = simse_spanOfStr(&op);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr24), __sm_stringTable[1497]);
     if (_sm_expr2) goto L142;
     goto L143;
     L142:;
@@ -109255,7 +109434,7 @@ ns3_AstXmlNode ns18_infer(ns18_SemInfer* self, ns3_AstXmlNode* e) {
     L143:;
     ns18_semBinaryOperatorName(&operatorName, &op);
     _sm_expr24 = simse_spanOfStr(&operatorName);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr24), __sm_stringTable[1541]));
     if (_sm_expr2) goto L151;
     goto L154;
     L151:;
@@ -109550,7 +109729,7 @@ Bool ns18_spellable(ns18_SemInfer* self, ns3_AstXmlNode* typeNode) {
     L34:;
     _sm_expr38 = ns2_xmlAttr(typeNode, ns3_AstNodeAttributeKind::Name);
     _sm_base10 = *(_sm_expr38);
-    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base10))), __sm_stringTable[1540]);
+    _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base10))), __sm_stringTable[1541]);
     if (_sm_expr1) goto L36;
     goto L37;
     L36:;
@@ -109942,7 +110121,7 @@ List<ns3_AstXmlNode> ns18_stmts(ns18_SemInfer* self, List<ns3_AstXmlNode>* list)
     L13:;
     _sm_expr14 = ns2_xmlAttr(simse_addressOf((*list)[i]), ns3_AstNodeAttributeKind::Destructures);
     _sm_base10 = *(_sm_expr14);
-    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base10))), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base10))), __sm_stringTable[1541]));
     if (_sm_expr2) goto L11;
     goto L12;
     L11:;
@@ -110047,7 +110226,7 @@ void ns18_destructureStmt(List<ns3_AstXmlNode>* _sm_out, ns18_SemInfer* self, ns
     _sm_base14 = decl;
     ns18_semAllFields(&fields, _sm_base11, _sm_base14);
     _sm_expr13 = ns2_xmlAttr(&stmtNode, ns3_AstNodeAttributeKind::Destructures);
-    _sm_base18 = __sm_stringTable[1508];
+    _sm_base18 = __sm_stringTable[1509];
     binders = split(_sm_expr13, &_sm_base18);
     _sm_expr14 = simse_lenOf(fields);
     _sm_expr15 = simse_lenOf(binders);
@@ -110075,7 +110254,7 @@ void ns18_destructureStmt(List<ns3_AstXmlNode>* _sm_out, ns18_SemInfer* self, ns
     if (!(_sm_expr1)) goto L13;
     binder = binders[i];
     _sm_expr23 = simse_spanOfStr(&binder);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1531]));
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr23), __sm_stringTable[1532]));
     if (_sm_expr1) goto L14;
     goto L15;
     L14:;
@@ -110180,7 +110359,7 @@ ns3_AstXmlNode ns18_stmt(ns18_SemInfer* self, ns3_AstXmlNode stmtNode) {
     L6:;
     ns14_forItemMachine(&slotMachine, &name);
     _sm_expr7 = simse_spanOfStr(&slotMachine);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1540]));
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1541]));
     if (_sm_expr2) goto L9;
     goto L14;
     L9:;
