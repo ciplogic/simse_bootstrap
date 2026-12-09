@@ -1543,6 +1543,8 @@ struct ns13_FoldState {
     Bool changed;
 };
 SIMSE_PACK_POP
+// src/optimizations/FoldExprs.kt
+using ns13_FoldTest = Func<Bool(ns3_AstXmlNode*)>;
 // src/optimizations/FoldGlobals.kt
 SIMSE_PACK_PUSH
 struct ns13_FoldGlobalConst {
@@ -4287,7 +4289,9 @@ void ns13_foldIntValue(Opt<Int>* _sm_out, ns3_AstXmlNode* e);
 Bool ns13_foldArithOp(Str* op);
 Bool ns13_foldCompareOp(Str* op);
 void ns13_foldExprsUnder(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* node, List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* rules, ns13_FoldState* state);
-Bool ns13_foldExprsInList(List<ns3_AstXmlNode>* stmts, List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* rules);
+Bool ns13_foldWalkSkips(ns3_AstXmlNode* node);
+Bool ns13_foldHasWork(ns3_AstXmlNode* node, Func<Bool(ns3_AstXmlNode*)> test);
+Bool ns13_foldExprsInList(List<ns3_AstXmlNode>* stmts, List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* rules, Func<Bool(ns3_AstXmlNode*)> test);
 List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>> ns13_foldAllRules();
 Dictionary<Str, ns13_FoldGlobalConst>* ns13_getLinConstGlobals();
 void ns13_linConstGlobalsReset();
@@ -4301,6 +4305,7 @@ void ns13_foldGlobalScanCall(ns3_AstXmlNode* call);
 void ns13_foldGlobalScanBodies(ns3_AstXmlNode* module);
 void ns13_linConstGlobalsBuild();
 void ns13_foldGlobalLiteral(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, ns13_FoldGlobalConst* entry);
+Bool ns13_foldGlobalFolds(ns3_AstXmlNode* e);
 ns3_AstXmlNode ns13_foldGlobalRule(ns3_AstXmlNode* e);
 Int ns13_linOptPassReads(Str* name);
 Int ns13_linOptPassWrites(Str* name);
@@ -4310,13 +4315,16 @@ List<ns13_LinOptPass>* ns13_getLinOptPasses();
 Bool ns13_registerLinOptPass(Str name, Func<Bool(List<ns3_AstXmlNode>*, Ref<ns13_LinUseDefs>)> run);
 void ns13_linOptimizeBody(ns13_LinOptResult* _sm_out, List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs);
 void ns13_linOptPassName(Str* _sm_out, Int index);
+Bool ns13_foldAllFolds(ns3_AstXmlNode* e);
 Bool ns13_linFoldAllBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs);
 void ns13_foldIntOp(Opt<Int>* _sm_out, Str* op, Int a, Int b);
+void ns13_foldArithValue(Opt<Int>* _sm_out, ns3_AstXmlNode* e);
 ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e);
 void ns13_linFoldBranchStmt(Opt<ns3_AstXmlNode>* _sm_out, ns3_AstXmlNode* stmt);
 Bool ns13_linFoldBranchIn(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs);
 void ns13_foldCompareValue(Opt<Bool>* _sm_out, Str* op, Int a, Int b);
 void ns13_foldCompareBool(Opt<Bool>* _sm_out, Str* op, Bool a, Bool b);
+void ns13_foldCompareResult(Opt<Bool>* _sm_out, ns3_AstXmlNode* e);
 ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e);
 void ns13_foldConstValue(Opt<ns13_FoldGlobalConst>* _sm_out, ns3_AstXmlNode* e);
 void ns13_foldConstWriteName(Str* _sm_out, ns3_AstXmlNode* stmt);
@@ -4324,8 +4332,10 @@ void ns13_foldConstWrite(Opt<ns13_FoldConstSlot>* _sm_out, ns3_AstXmlNode* stmt)
 void ns13_foldConstCountWrites(ns3_AstXmlNode* node, Dictionary<Str, Int>* counts);
 List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>> ns13_foldConstRuleList();
 ns3_AstXmlNode ns13_foldConstReadRule(ns3_AstXmlNode* e);
+Bool ns13_foldConstReadFolds(ns3_AstXmlNode* e);
 Bool ns13_linFoldConstBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs);
 void ns13_foldToStringText(Str* _sm_out, ns3_AstXmlNode* recv);
+Bool ns13_foldToStringFolds(ns3_AstXmlNode* e);
 ns3_AstXmlNode ns13_foldToStringRule(ns3_AstXmlNode* e);
 void ns13_linResolveJumpTarget(Str* _sm_out, Str* start, Dictionary<Str, Str>* next);
 void ns13_linCollectJumpThreads(List<ns3_AstXmlNode>* stmts, Dictionary<Str, Str>* next);
@@ -73947,12 +73957,84 @@ void ns13_foldExprsUnder(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* node, List<Fun
     return;
 }
 // src/optimizations/FoldExprs.kt
-Bool ns13_foldExprsInList(List<ns3_AstXmlNode>* stmts, List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* rules) {
-    ns3_AstXmlNode* _sm_base1;
-    ns13_FoldState* _sm_base3;
+Bool ns13_foldWalkSkips(ns3_AstXmlNode* node) {
+    ns3_AstNodeCategory kind, _sm_expr5;
+    ns3_AstNodeKind _sm_expr2, _sm_expr3;
+    Bool _sm_expr4, _sm_expr1;
+    ns2_xmlKind(&kind, node);
+    _sm_expr2 = node->name;
+    _sm_expr3 = ns3_AstNodeKind::Target;
+    _sm_expr4 = _sm_expr2 == _sm_expr3;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::ExprRef;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::ExprDeref;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::ExprLambda;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::TypeNamed;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::TypeGeneric;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::TypePointer;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    if (_sm_expr1) goto _sm_sc1;
+    _sm_expr5 = ns3_AstNodeCategory::TypeReference;
+    _sm_expr4 = kind == _sm_expr5;
+    _sm_expr1 = _sm_expr4;
+    _sm_sc1:;
+    return _sm_expr1;
+}
+// src/optimizations/FoldExprs.kt
+Bool ns13_foldHasWork(ns3_AstXmlNode* node, Func<Bool(ns3_AstXmlNode*)> test) {
+    Bool _sm_expr1;
+    Span<ns3_AstXmlNode> _sm_expr3;
+    Span_iter_yieldable<ns3_AstXmlNode> _sm_for4;
+    _sm_expr1 = ns13_foldWalkSkips(node);
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    return false;
+    L2:;
+    _sm_expr1 = test(node);
+    if (_sm_expr1) goto L3;
+    goto L4;
+    L3:;
+    return true;
+    L4:;
+    _sm_expr3 = simse_spanOf(simse_addressOf(node->Children));
+    _sm_for4 = iter(simse_addressOf(_sm_expr3));
+    ns3_AstXmlNode* child;
+    L5:;
+    _sm_expr1 = tryAdvance(&_sm_for4, &child);
+    if (!(_sm_expr1)) goto L6;
+    _sm_expr1 = ns13_foldHasWork(child, test);
+    if (_sm_expr1) goto L7;
+    goto L5;
+    L7:;
+    return true;
+    L6:;
+    return false;
+}
+// src/optimizations/FoldExprs.kt
+Bool ns13_foldExprsInList(List<ns3_AstXmlNode>* stmts, List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* rules, Func<Bool(ns3_AstXmlNode*)> test) {
+    ns3_AstXmlNode* _sm_base1, * _sm_base3;
+    ns13_FoldState* _sm_base5;
     ns13_FoldState state;
     Int i, _sm_expr1;
-    Bool _sm_expr2, _sm_expr3, _sm_expr4;
+    Bool _sm_expr2, _sm_expr4, _sm_expr5;
     ns3_AstXmlNode stmt;
     state = ns13_FoldState{false};
     i = 0;
@@ -73960,17 +74042,22 @@ Bool ns13_foldExprsInList(List<ns3_AstXmlNode>* stmts, List<Func<ns3_AstXmlNode(
     _sm_expr1 = simse_lenOf((*stmts));
     _sm_expr2 = i < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_expr2 = state.changed;
     _sm_base1 = simse_addressOf((*stmts)[i]);
-    _sm_base3 = &state;
-    ns13_foldExprsUnder(&stmt, _sm_base1, rules, _sm_base3);
-    _sm_expr3 = state.changed;
-    _sm_expr4 = _sm_expr3 != _sm_expr2;
-    if (_sm_expr4) goto L3;
-    goto L4;
+    _sm_expr2 = ns13_foldHasWork(_sm_base1, test);
+    if (_sm_expr2) goto L3;
+    goto L6;
     L3:;
+    _sm_expr2 = state.changed;
+    _sm_base3 = simse_addressOf((*stmts)[i]);
+    _sm_base5 = &state;
+    ns13_foldExprsUnder(&stmt, _sm_base3, rules, _sm_base5);
+    _sm_expr4 = state.changed;
+    _sm_expr5 = _sm_expr4 != _sm_expr2;
+    if (_sm_expr5) goto L5;
+    goto L6;
+    L5:;
     (*stmts)[i] = stmt;
-    L4:;
+    L6:;
     i = i + 1;
     goto L1;
     L2:;
@@ -74552,30 +74639,45 @@ void ns13_foldGlobalLiteral(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode* e, ns13_Fol
     return;
 }
 // src/optimizations/FoldGlobals.kt
-ns3_AstXmlNode ns13_foldGlobalRule(ns3_AstXmlNode* e) {
+Bool ns13_foldGlobalFolds(ns3_AstXmlNode* e) {
+    Str _sm_base3;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
-    Str name;
-    ns13_FoldGlobalConst* entry;
-    ns3_AstXmlNode _sm_expr5;
+    Str* _sm_expr4;
+    ns13_FoldGlobalConst* _sm_expr5;
     ns2_xmlKind(&_sm_expr1, e);
     _sm_expr2 = ns3_AstNodeCategory::ExprName;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
+    return false;
+    L2:;
+    _sm_expr4 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name);
+    _sm_base3 = *(_sm_expr4);
+    _sm_expr5 = simse_dict_getPtr((*(&ns13_linConstGlobals)), _sm_base3);
+    _sm_expr3 = _sm_expr5 != nullptr;
+    return _sm_expr3;
+}
+// src/optimizations/FoldGlobals.kt
+ns3_AstXmlNode ns13_foldGlobalRule(ns3_AstXmlNode* e) {
+    Str _sm_base3;
+    Bool _sm_expr1, _sm_expr2;
+    Str* _sm_expr3;
+    ns13_FoldGlobalConst* entry;
+    ns3_AstXmlNode _sm_expr4;
+    _sm_expr1 = ns13_foldGlobalFolds(e);
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
     return *(e);
     L2:;
-    name = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name));
-    entry = simse_dict_getPtr((*(&ns13_linConstGlobals)), name);
-    _sm_expr3 = entry == nullptr;
-    if (_sm_expr3) goto L3;
-    goto L4;
-    L3:;
-    return *(e);
-    L4:;
-    ns13_foldGlobalLiteral(&_sm_expr5, e, entry);
-    return _sm_expr5;
+    _sm_expr3 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name);
+    _sm_base3 = *(_sm_expr3);
+    entry = simse_dict_getPtr((*(&ns13_linConstGlobals)), _sm_base3);
+    ns13_foldGlobalLiteral(&_sm_expr4, e, entry);
+    return _sm_expr4;
 }
 // src/optimizations/Optimize.kt
 Int ns13_linOptPassReads(Str* name) {
@@ -74850,11 +74952,52 @@ void ns13_linOptPassName(Str* _sm_out, Int index) {
     return;
 }
 // src/optimizations/PassFoldAll.kt
+Bool ns13_foldAllFolds(ns3_AstXmlNode* e) {
+    ns3_AstNodeCategory kind, _sm_expr1;
+    Bool _sm_expr2;
+    Opt<Int> arith;
+    Opt<Bool> compared;
+    ns2_xmlKind(&kind, e);
+    _sm_expr1 = ns3_AstNodeCategory::ExprBinary;
+    _sm_expr2 = kind == _sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    ns13_foldArithValue(&arith, e);
+    _sm_expr2 = simse_optHasValue(simse_addressOf(arith));
+    if (_sm_expr2) goto L3;
+    goto L4;
+    L3:;
+    return true;
+    L4:;
+    ns13_foldCompareResult(&compared, e);
+    _sm_expr2 = simse_optHasValue(simse_addressOf(compared));
+    return _sm_expr2;
+    L2:;
+    _sm_expr1 = ns3_AstNodeCategory::ExprName;
+    _sm_expr2 = kind == _sm_expr1;
+    if (_sm_expr2) goto L5;
+    goto L6;
+    L5:;
+    _sm_expr2 = ns13_foldGlobalFolds(e);
+    return _sm_expr2;
+    L6:;
+    _sm_expr1 = ns3_AstNodeCategory::ExprCall;
+    _sm_expr2 = kind == _sm_expr1;
+    if (_sm_expr2) goto L7;
+    goto L8;
+    L7:;
+    _sm_expr2 = ns13_foldToStringFolds(e);
+    return _sm_expr2;
+    L8:;
+    return false;
+}
+// src/optimizations/PassFoldAll.kt
 Bool ns13_linFoldAllBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs) {
     List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* _sm_base1;
     Bool _sm_expr1;
     _sm_base1 = &ns13_foldAllRuleList;
-    _sm_expr1 = ns13_foldExprsInList(stmts, _sm_base1);
+    _sm_expr1 = ns13_foldExprsInList(stmts, _sm_base1, ns13_foldAllFolds);
     return _sm_expr1;
 }
 // src/optimizations/PassFoldArith.kt
@@ -75054,21 +75197,22 @@ void ns13_foldIntOp(Opt<Int>* _sm_out, Str* op, Int a, Int b) {
     return;
 }
 // src/optimizations/PassFoldArith.kt
-ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e) {
+void ns13_foldArithValue(Opt<Int>* _sm_out, ns3_AstXmlNode* e) {
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     Bool _sm_expr3, _sm_expr5;
+    Opt<Int> _sm_ctor16, _sm_ctor17, _sm_ctor18, a, b, _sm_ctor19, value;
     Str op;
     ns3_AstXmlNode* lhs, * rhs;
-    Opt<Int> a, b, value;
-    Int _sm_expr10, _sm_expr11, _sm_expr14;
-    ns3_AstXmlNode _sm_expr15;
+    Int _sm_expr10, _sm_expr11;
     ns2_xmlKind(&_sm_expr1, e);
     _sm_expr2 = ns3_AstNodeCategory::ExprBinary;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor16));
+    *_sm_out = _sm_ctor16;
+    return;
     L2:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr3 = ns13_foldArithOp(&op);
@@ -75076,7 +75220,9 @@ ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e) {
     if (_sm_expr5) goto L3;
     goto L4;
     L3:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor17));
+    *_sm_out = _sm_ctor17;
+    return;
     L4:;
     lhs = ns2_xmlChildPtr(e, ns3_AstNodeKind::Lhs);
     rhs = ns2_xmlChildPtr(e, ns3_AstNodeKind::Rhs);
@@ -75086,7 +75232,9 @@ ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e) {
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor18));
+    *_sm_out = _sm_ctor18;
+    return;
     L6:;
     ns13_foldIntValue(&a, lhs);
     ns13_foldIntValue(&b, rhs);
@@ -75097,21 +75245,33 @@ ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e) {
     _sm_expr3 = simse_optHasValue(simse_addressOf(b));
     if (_sm_expr3) goto L9;
     L8:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor19));
+    *_sm_out = _sm_ctor19;
+    return;
     L9:;
     _sm_expr10 = simse_optValue(simse_addressOf(a));
     _sm_expr11 = simse_optValue(simse_addressOf(b));
     ns13_foldIntOp(&value, &op, _sm_expr10, _sm_expr11);
-    _sm_expr3 = simse_optHasValue(simse_addressOf(value));
-    _sm_expr5 = !_sm_expr3;
-    if (_sm_expr5) goto L11;
-    goto L12;
-    L11:;
+    *_sm_out = value;
+    return;
+}
+// src/optimizations/PassFoldArith.kt
+ns3_AstXmlNode ns13_foldArithRule(ns3_AstXmlNode* e) {
+    Opt<Int> value;
+    Bool _sm_expr1, _sm_expr2;
+    Int _sm_expr3;
+    ns3_AstXmlNode _sm_expr4;
+    ns13_foldArithValue(&value, e);
+    _sm_expr1 = simse_optHasValue(simse_addressOf(value));
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
     return *(e);
-    L12:;
-    _sm_expr14 = simse_optValue(simse_addressOf(value));
-    ns13_foldIntLit(&_sm_expr15, e, _sm_expr14);
-    return _sm_expr15;
+    L2:;
+    _sm_expr3 = simse_optValue(simse_addressOf(value));
+    ns13_foldIntLit(&_sm_expr4, e, _sm_expr3);
+    return _sm_expr4;
 }
 // src/optimizations/PassFoldBranch.kt
 void ns13_linFoldBranchStmt(Opt<ns3_AstXmlNode>* _sm_out, ns3_AstXmlNode* stmt) {
@@ -75392,24 +75552,25 @@ void ns13_foldCompareBool(Opt<Bool>* _sm_out, Str* op, Bool a, Bool b) {
     return;
 }
 // src/optimizations/PassFoldCompare.kt
-ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e) {
+void ns13_foldCompareResult(Opt<Bool>* _sm_out, ns3_AstXmlNode* e) {
     Str _sm_base7, _sm_base9, op;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
-    Bool _sm_expr3, _sm_expr5, _sm_expr20, _sm_a_2, _sm_b_2, _sm_expr32;
+    Bool _sm_expr3, _sm_expr5, _sm_a_2, _sm_b_2;
+    Opt<Bool> _sm_ctor11, _sm_ctor12, _sm_ctor13, _sm_ctor14, value;
     ns3_AstXmlNode* lhs, * rhs;
     ns13_FoldKind _sm_expr8, _sm_expr9;
     Opt<Int> a, b;
     Int _sm_expr16, _sm_expr17;
-    Opt<Bool> value, _sm_value_2;
-    ns3_AstXmlNode _sm_expr21;
-    Str* _sm_expr28, * _sm_expr29;
+    Str* _sm_expr24, * _sm_expr25;
     ns2_xmlKind(&_sm_expr1, e);
     _sm_expr2 = ns3_AstNodeCategory::ExprBinary;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor11));
+    *_sm_out = _sm_ctor11;
+    return;
     L2:;
     op = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Op));
     _sm_expr3 = ns13_foldCompareOp(&op);
@@ -75417,7 +75578,9 @@ ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e) {
     if (_sm_expr5) goto L3;
     goto L4;
     L3:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor12));
+    *_sm_out = _sm_ctor12;
+    return;
     L4:;
     lhs = ns2_xmlChildPtr(e, ns3_AstNodeKind::Lhs);
     rhs = ns2_xmlChildPtr(e, ns3_AstNodeKind::Rhs);
@@ -75427,7 +75590,9 @@ ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e) {
     if (_sm_expr3) goto L5;
     goto L6;
     L5:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor13));
+    *_sm_out = _sm_ctor13;
+    return;
     L6:;
     ns13_foldKindOf(&_sm_expr8, lhs);
     _sm_expr9 = ns13_FoldKind::Int;
@@ -75450,53 +75615,59 @@ ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e) {
     _sm_expr3 = simse_optHasValue(simse_addressOf(b));
     if (_sm_expr3) goto L12;
     L11:;
-    return *(e);
+    initByValue(simse_addressOf(_sm_ctor14));
+    *_sm_out = _sm_ctor14;
+    return;
     L12:;
     _sm_expr16 = simse_optValue(simse_addressOf(a));
     _sm_expr17 = simse_optValue(simse_addressOf(b));
     ns13_foldCompareValue(&value, &op, _sm_expr16, _sm_expr17);
-    _sm_expr3 = simse_optHasValue(simse_addressOf(value));
-    _sm_expr5 = !_sm_expr3;
-    if (_sm_expr5) goto L14;
-    goto L15;
-    L14:;
-    return *(e);
-    L15:;
-    _sm_expr20 = simse_optValue(simse_addressOf(value));
-    ns13_foldBoolLit(&_sm_expr21, e, _sm_expr20);
-    return _sm_expr21;
+    *_sm_out = value;
+    return;
     L9:;
     ns13_foldKindOf(&_sm_expr8, lhs);
     _sm_expr9 = ns13_FoldKind::Bool;
     _sm_expr3 = _sm_expr8 == _sm_expr9;
-    if (_sm_expr3) goto L18;
-    goto L17;
-    L18:;
+    if (_sm_expr3) goto L16;
+    goto L15;
+    L16:;
     ns13_foldKindOf(&_sm_expr8, rhs);
     _sm_expr9 = ns13_FoldKind::Bool;
     _sm_expr3 = _sm_expr8 == _sm_expr9;
-    if (_sm_expr3) goto L16;
-    goto L17;
-    L16:;
-    _sm_expr28 = ns2_xmlAttr(lhs, ns3_AstNodeAttributeKind::Value);
-    _sm_base7 = *(_sm_expr28);
+    if (_sm_expr3) goto L14;
+    goto L15;
+    L14:;
+    _sm_expr24 = ns2_xmlAttr(lhs, ns3_AstNodeAttributeKind::Value);
+    _sm_base7 = *(_sm_expr24);
     _sm_a_2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base7))), __sm_stringTable[1385]);
-    _sm_expr29 = ns2_xmlAttr(rhs, ns3_AstNodeAttributeKind::Value);
-    _sm_base9 = *(_sm_expr29);
+    _sm_expr25 = ns2_xmlAttr(rhs, ns3_AstNodeAttributeKind::Value);
+    _sm_base9 = *(_sm_expr25);
     _sm_b_2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base9))), __sm_stringTable[1385]);
-    ns13_foldCompareBool(&_sm_value_2, &op, _sm_a_2, _sm_b_2);
-    _sm_expr3 = simse_optHasValue(simse_addressOf(_sm_value_2));
-    _sm_expr5 = !_sm_expr3;
-    if (_sm_expr5) goto L19;
-    goto L20;
-    L19:;
+    ns13_foldCompareBool(&value, &op, _sm_a_2, _sm_b_2);
+    *_sm_out = value;
+    return;
+    L15:;
+    Opt<Bool> _sm_ctor15;
+    initByValue(simse_addressOf(_sm_ctor15));
+    *_sm_out = _sm_ctor15;
+    return;
+}
+// src/optimizations/PassFoldCompare.kt
+ns3_AstXmlNode ns13_foldCompareRule(ns3_AstXmlNode* e) {
+    Opt<Bool> value;
+    Bool _sm_expr1, _sm_expr2, _sm_expr3;
+    ns3_AstXmlNode _sm_expr4;
+    ns13_foldCompareResult(&value, e);
+    _sm_expr1 = simse_optHasValue(simse_addressOf(value));
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
     return *(e);
-    L20:;
-    _sm_expr32 = simse_optValue(simse_addressOf(_sm_value_2));
-    ns13_foldBoolLit(&_sm_expr21, e, _sm_expr32);
-    return _sm_expr21;
-    L17:;
-    return *(e);
+    L2:;
+    _sm_expr3 = simse_optValue(simse_addressOf(value));
+    ns13_foldBoolLit(&_sm_expr4, e, _sm_expr3);
+    return _sm_expr4;
 }
 // src/optimizations/PassFoldConst.kt
 void ns13_foldConstValue(Opt<ns13_FoldGlobalConst>* _sm_out, ns3_AstXmlNode* e) {
@@ -75687,40 +75858,55 @@ List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>> ns13_foldConstRuleList() {
 }
 // src/optimizations/PassFoldConst.kt
 ns3_AstXmlNode ns13_foldConstReadRule(ns3_AstXmlNode* e) {
+    Str _sm_base3;
+    Bool _sm_expr1, _sm_expr2;
+    Str* _sm_expr3;
+    ns13_FoldGlobalConst* lit;
+    ns3_AstXmlNode _sm_expr4;
+    _sm_expr1 = ns13_foldConstReadFolds(e);
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    return *(e);
+    L2:;
+    _sm_expr3 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name);
+    _sm_base3 = *(_sm_expr3);
+    lit = simse_dict_getPtr((*(&ns13_linFoldConstAvailable)), _sm_base3);
+    ns13_foldGlobalLiteral(&_sm_expr4, e, lit);
+    return _sm_expr4;
+}
+// src/optimizations/PassFoldConst.kt
+Bool ns13_foldConstReadFolds(ns3_AstXmlNode* e) {
+    Str _sm_base3;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
-    Str name;
-    ns13_FoldGlobalConst* lit;
-    ns3_AstXmlNode _sm_expr5;
+    Str* _sm_expr4;
+    ns13_FoldGlobalConst* _sm_expr5;
     ns2_xmlKind(&_sm_expr1, e);
     _sm_expr2 = ns3_AstNodeCategory::ExprName;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    return *(e);
+    return false;
     L2:;
-    name = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name));
-    lit = simse_dict_getPtr((*(&ns13_linFoldConstAvailable)), name);
-    _sm_expr3 = lit == nullptr;
-    if (_sm_expr3) goto L3;
-    goto L4;
-    L3:;
-    return *(e);
-    L4:;
-    ns13_foldGlobalLiteral(&_sm_expr5, e, lit);
-    return _sm_expr5;
+    _sm_expr4 = ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name);
+    _sm_base3 = *(_sm_expr4);
+    _sm_expr5 = simse_dict_getPtr((*(&ns13_linFoldConstAvailable)), _sm_base3);
+    _sm_expr3 = _sm_expr5 != nullptr;
+    return _sm_expr3;
 }
 // src/optimizations/PassFoldConst.kt
 Bool ns13_linFoldConstBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> useDefs) {
-    ns3_AstXmlNode* _sm_base1, * _sm_base3, * _sm_base10, * _sm_stmt_2;
+    ns3_AstXmlNode* _sm_base1, * _sm_base3, * _sm_base10, * _sm_base13, * _sm_stmt_2;
     Dictionary<Str, Int>* _sm_base2;
     Dictionary<Str, Bool>* _sm_base4;
     Dictionary<Str, ns13_FoldGlobalConst> _sm_base6, _sm_base8, singles;
     Dictionary<Str, ns13_FoldGlobalConst>* _sm_base9;
-    List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* _sm_base12;
-    ns13_FoldState* _sm_base13;
-    ns13_FoldGlobalConst _sm_base18, _sm_expr19;
+    List<Func<ns3_AstXmlNode(ns3_AstXmlNode*)>>* _sm_base15;
+    ns13_FoldState* _sm_base16;
+    ns13_FoldGlobalConst _sm_base21, _sm_expr19;
     Dictionary<Str, Int> counts;
     Dictionary<Str, Bool> unsafe;
     Span<ns3_AstXmlNode> _sm_expr1, _sm_expr3;
@@ -75728,7 +75914,7 @@ Bool ns13_linFoldConstBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> use
     Bool _sm_expr2, changed;
     Opt<ns13_FoldConstSlot> write, _sm_write_2;
     ns13_FoldConstSlot _sm_expr6, _sm_expr15, _sm_expr17;
-    Str _sm_expr7, _sm_expr11, _sm_expr14, _sm_expr18, _sm_expr31, _sm_expr34;
+    Str _sm_expr7, _sm_expr11, _sm_expr14, _sm_expr18, _sm_expr32, _sm_expr35;
     Int* count;
     Int _sm_expr8, i;
     ns13_FoldKind _sm_expr16;
@@ -75813,38 +75999,43 @@ Bool ns13_linFoldConstBody(List<ns3_AstXmlNode>* stmts, Ref<ns13_LinUseDefs> use
     _sm_base9 = &ns13_linFoldConstAvailable;
     _sm_expr8 = simse_dict_size((*_sm_base9));
     _sm_expr2 = _sm_expr8 > 0;
+    if (_sm_expr2) goto L19;
+    goto L21;
+    L19:;
+    _sm_base10 = simse_addressOf((*stmts)[i]);
+    _sm_expr2 = ns13_foldHasWork(_sm_base10, ns13_foldConstReadFolds);
     if (_sm_expr2) goto L17;
-    goto L20;
+    goto L21;
     L17:;
     state = ns13_FoldState{false};
-    _sm_base10 = simse_addressOf((*stmts)[i]);
-    _sm_base12 = &ns13_foldConstRules;
-    _sm_base13 = &state;
-    ns13_foldExprsUnder(&rewritten, _sm_base10, _sm_base12, _sm_base13);
+    _sm_base13 = simse_addressOf((*stmts)[i]);
+    _sm_base15 = &ns13_foldConstRules;
+    _sm_base16 = &state;
+    ns13_foldExprsUnder(&rewritten, _sm_base13, _sm_base15, _sm_base16);
     _sm_expr2 = state.changed;
-    if (_sm_expr2) goto L19;
-    goto L20;
-    L19:;
+    if (_sm_expr2) goto L20;
+    goto L21;
+    L20:;
     (*stmts)[i] = rewritten;
     changed = true;
-    L20:;
+    L21:;
     ns13_foldConstWrite(&_sm_write_2, simse_addressOf((*stmts)[i]));
     _sm_expr2 = simse_optHasValue(simse_addressOf(_sm_write_2));
-    if (_sm_expr2) goto L21;
-    goto L24;
-    L21:;
+    if (_sm_expr2) goto L22;
+    goto L25;
+    L22:;
     _sm_expr6 = simse_optValue(simse_addressOf(_sm_write_2));
-    _sm_expr31 = _sm_expr6.name;
-    single = simse_dict_getPtr(singles, _sm_expr31);
+    _sm_expr32 = _sm_expr6.name;
+    single = simse_dict_getPtr(singles, _sm_expr32);
     _sm_expr2 = single != nullptr;
-    if (_sm_expr2) goto L23;
-    goto L24;
-    L23:;
-    _sm_expr6 = simse_optValue(simse_addressOf(_sm_write_2));
-    _sm_expr34 = _sm_expr6.name;
-    _sm_base18 = *single;
-    simse_dict_insert((*_sm_base9), _sm_expr34, _sm_base18);
+    if (_sm_expr2) goto L24;
+    goto L25;
     L24:;
+    _sm_expr6 = simse_optValue(simse_addressOf(_sm_write_2));
+    _sm_expr35 = _sm_expr6.name;
+    _sm_base21 = *single;
+    simse_dict_insert((*_sm_base9), _sm_expr35, _sm_base21);
+    L25:;
     i = i + 1;
     goto L12;
     L13:;
@@ -75891,21 +76082,22 @@ void ns13_foldToStringText(Str* _sm_out, ns3_AstXmlNode* recv) {
     return;
 }
 // src/optimizations/PassFoldToString.kt
-ns3_AstXmlNode ns13_foldToStringRule(ns3_AstXmlNode* e) {
-    Str _sm_base3, text;
+Bool ns13_foldToStringFolds(ns3_AstXmlNode* e) {
+    Str _sm_base3;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
     ns3_AstXmlNode* callee, * recv;
     Str* _sm_expr8;
     Int _sm_expr10;
-    ns3_AstXmlNode _sm_expr14;
+    ns13_FoldKind kind, _sm_expr13;
+    Opt<Int> _sm_expr17;
     ns2_xmlKind(&_sm_expr1, e);
     _sm_expr2 = ns3_AstNodeCategory::ExprCall;
     _sm_expr3 = _sm_expr1 != _sm_expr2;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    return *(e);
+    return false;
     L2:;
     callee = ns2_xmlChildPtr(e, ns3_AstNodeKind::Callee);
     _sm_expr3 = ns2_xmlIsEmpty(callee);
@@ -75916,7 +76108,7 @@ ns3_AstXmlNode ns13_foldToStringRule(ns3_AstXmlNode* e) {
     if (_sm_expr3) goto L3;
     goto L4;
     L3:;
-    return *(e);
+    return false;
     L4:;
     _sm_expr8 = ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name);
     _sm_base3 = *(_sm_expr8);
@@ -75924,31 +76116,59 @@ ns3_AstXmlNode ns13_foldToStringRule(ns3_AstXmlNode* e) {
     if (_sm_expr3) goto L6;
     goto L7;
     L6:;
-    return *(e);
+    return false;
     L7:;
     _sm_expr10 = ns2_xmlCount(e, ns3_AstNodeKind::Arg);
     _sm_expr3 = _sm_expr10 != 0;
     if (_sm_expr3) goto L8;
     goto L9;
     L8:;
-    return *(e);
+    return false;
     L9:;
     recv = ns2_xmlChildPtr(callee, ns3_AstNodeKind::Receiver);
     _sm_expr3 = ns2_xmlIsEmpty(recv);
     if (_sm_expr3) goto L10;
     goto L11;
     L10:;
-    return *(e);
+    return false;
     L11:;
-    ns13_foldToStringText(&text, recv);
-    _sm_expr3 = isEmpty(simse_addressOf(text));
+    ns13_foldKindOf(&kind, recv);
+    _sm_expr13 = ns13_FoldKind::Bool;
+    _sm_expr3 = kind == _sm_expr13;
     if (_sm_expr3) goto L12;
     goto L13;
     L12:;
-    return *(e);
+    return true;
     L13:;
-    ns13_foldStrLit(&_sm_expr14, e, &text);
-    return _sm_expr14;
+    _sm_expr13 = ns13_FoldKind::Int;
+    _sm_expr3 = kind == _sm_expr13;
+    if (_sm_expr3) goto L14;
+    goto L15;
+    L14:;
+    ns13_foldIntValue(&_sm_expr17, recv);
+    _sm_expr3 = simse_optHasValue(simse_addressOf(_sm_expr17));
+    return _sm_expr3;
+    L15:;
+    return false;
+}
+// src/optimizations/PassFoldToString.kt
+ns3_AstXmlNode ns13_foldToStringRule(ns3_AstXmlNode* e) {
+    Bool _sm_expr1, _sm_expr2;
+    ns3_AstXmlNode* callee, * recv;
+    Str _sm_expr3;
+    ns3_AstXmlNode _sm_expr4;
+    _sm_expr1 = ns13_foldToStringFolds(e);
+    _sm_expr2 = !_sm_expr1;
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    return *(e);
+    L2:;
+    callee = ns2_xmlChildPtr(e, ns3_AstNodeKind::Callee);
+    recv = ns2_xmlChildPtr(callee, ns3_AstNodeKind::Receiver);
+    ns13_foldToStringText(&_sm_expr3, recv);
+    ns13_foldStrLit(&_sm_expr4, e, &_sm_expr3);
+    return _sm_expr4;
 }
 // src/optimizations/PassJumps.kt
 void ns13_linResolveJumpTarget(Str* _sm_out, Str* start, Dictionary<Str, Str>* next) {
