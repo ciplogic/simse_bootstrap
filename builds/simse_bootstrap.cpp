@@ -5176,8 +5176,10 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
 Bool ns18_semaBodyYields(ns3_AstXmlNode* node);
 Bool ns18_semaSpanPlaceContext(ns3_AstXmlNode node, Str root, Bool underPlace);
 void ns18_semaSpanCollectIndexRoots(ns3_AstXmlNode node, List<Str>* roots);
-void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, Str conversion, Str slot);
-void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int line, Int column, Str slot);
+void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, Str conversion, Str slot, Bool reference);
+void ns18_semaDerefOf(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode operand, Int line, Int column);
+void ns18_semaSpanArgument(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode argument, ns3_AstXmlNode receiverType, Int line, Int column);
+void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int line, Int column, Str slot, Bool reference);
 void ns18_placeRootName(Str* _sm_out, ns18_Analyzer* self, ns3_AstXmlNode* place);
 void ns18_run(ns18_Analyzer* self);
 void ns18_normalizeProtocolReceivers(ns18_Analyzer* self);
@@ -116259,15 +116261,16 @@ void ns18_spanConversion(Str* _sm_out, ns18_Analyzer* self, ns3_AstXmlNode* rece
 void ns18_spanForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int index) {
     Char* __sm_catP;
     List<ns3_AstNodeAttribute>* _sm_base16;
-    ns3_AstXmlNode* _sm_base19, * _sm_base21, * machineDecl, * init, * callee, * receiver;
-    List<ns3_AstNodeAttribute> _sm_base23, _sm_expr22, _sm_expr25;
-    Array<ns3_AstXmlNode> _sm_base24, _sm_expr23, _sm_expr26;
-    Str _sm_base26, machineName, wrap, conversion, fileDiag, _sm_expr28;
+    ns3_AstXmlNode* _sm_base19, * _sm_base22, * machineDecl, * init, * callee, * receiver;
+    ns3_AstXmlNode _sm_base20, receiverType, conversionName, call, argument;
+    List<ns3_AstNodeAttribute> _sm_base24, _sm_expr22, _sm_expr25;
+    Array<ns3_AstXmlNode> _sm_base25, _sm_expr23, _sm_expr26;
+    Str _sm_base27, machineName, wrap, conversion, fileDiag, _sm_expr30;
     ns3_AstNodeCategory _sm_expr1, _sm_expr2;
     Bool _sm_expr3, _sm_expr5;
     Span<Char> _sm_expr12;
-    ns3_AstXmlNode receiverType, original, conversionName, call, argument;
     ns3_AstNodeAttribute _sm_expr24;
+    Int _sm_expr27, _sm_expr28;
     machineDecl = simse_addressOf((*stmts)[index]);
     ns2_xmlKind(&_sm_expr1, machineDecl);
     _sm_expr2 = ns3_AstNodeCategory::StmtVarDecl;
@@ -116336,7 +116339,6 @@ void ns18_spanForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int index)
     L15:;
     return;
     L16:;
-    original = *receiver;
     _sm_expr22 = List<ns3_AstNodeAttribute>();
     _sm_expr23 = Array<ns3_AstXmlNode>();
     conversionName = ns3_AstXmlNode{ns3_AstNodeKind::Callee, ns3_AstNodeCategory::ExprName, _sm_expr22, _sm_expr23};
@@ -116348,23 +116350,26 @@ void ns18_spanForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int index)
     call = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprCall, _sm_expr25, _sm_expr26};
     _sm_base19 = &call;
     ns2_xmlAddChild(_sm_base19, conversionName);
-    argument = original;
+    _sm_expr27 = ns2_xmlLine(receiver);
+    _sm_expr28 = ns2_xmlColumn(receiver);
+    _sm_base20 = *receiver;
+    ns18_semaSpanArgument(&argument, _sm_base20, receiverType, _sm_expr27, _sm_expr28);
     argument.name = ns3_AstNodeKind::Arg;
-    _sm_base21 = &call;
-    ns2_xmlAddChild(_sm_base21, argument);
+    _sm_base22 = &call;
+    ns2_xmlAddChild(_sm_base22, argument);
     receiver->kind = ns3_AstNodeCategory::ExprCall;
-    _sm_base23 = call.attributes;
-    receiver->attributes = _sm_base23;
-    _sm_base24 = call.Children;
-    receiver->Children = _sm_base24;
-    _sm_base26 = __sm_stringTable[1425];
-    _sm_expr3 = ns3_diagOn(&_sm_base26);
+    _sm_base24 = call.attributes;
+    receiver->attributes = _sm_base24;
+    _sm_base25 = call.Children;
+    receiver->Children = _sm_base25;
+    _sm_base27 = __sm_stringTable[1425];
+    _sm_expr3 = ns3_diagOn(&_sm_base27);
     if (_sm_expr3) goto L17;
     goto L18;
     L17:;
     fileDiag = self->file;
-    _sm_expr28.resize(18 + machineName.size() + conversion.size() + fileDiag.size());
-    __sm_catP = simse_str_data(&_sm_expr28);
+    _sm_expr30.resize(18 + machineName.size() + conversion.size() + fileDiag.size());
+    __sm_catP = simse_str_data(&_sm_expr30);
     std::memcpy(__sm_catP, "spanFor ", 8);
     __sm_catP = __sm_catP + 8;
     std::memcpy(__sm_catP, machineName.data(), machineName.size());
@@ -116376,7 +116381,7 @@ void ns18_spanForAt(ns18_Analyzer* self, List<ns3_AstXmlNode>* stmts, Int index)
     std::memcpy(__sm_catP, " file=", 6);
     __sm_catP = __sm_catP + 6;
     std::memcpy(__sm_catP, fileDiag.data(), fileDiag.size());
-    ns3_diagTrace(__sm_stringTable[1425], _sm_expr28);
+    ns3_diagTrace(__sm_stringTable[1425], _sm_expr30);
     L18:;
 }
 // src/sema/SemaCall.kt
@@ -117547,13 +117552,14 @@ Bool ns18_semaSpanImmobile(ns3_AstXmlNode* node) {
 void ns18_semaSpanBinding(ns3_AstXmlNode* _sm_out, ns18_Analyzer* self, Str root, Str conversion, ns3_AstXmlNode rootType, Int line, Int column) {
     Char* __sm_catP;
     Int __sm_catC0;
-    ns3_AstXmlNode* _sm_base4, * _sm_base12, * _sm_base19, * _sm_base21;
+    ns3_AstXmlNode* _sm_base5, * _sm_base13, * _sm_base20, * _sm_base22;
     Str name;
-    ns3_AstXmlNode init, spanType, _sm_expr3, element, argNode, decl, typeNode, initChild;
-    Bool _sm_expr2, _sm_expr5;
+    ns3_AstNodeCategory _sm_expr2, _sm_expr3;
+    Bool reference, _sm_expr4, _sm_expr7;
+    ns3_AstXmlNode init, spanType, _sm_expr5, element, argNode, decl, typeNode, initChild;
     List<ns3_AstNodeAttribute> genericAttrs, attrs;
-    ns3_AstNodeAttribute _sm_expr6, _sm_expr8, _sm_expr9;
-    Array<ns3_AstXmlNode> _sm_expr7, _sm_expr10;
+    ns3_AstNodeAttribute _sm_expr8, _sm_expr10, _sm_expr11;
+    Array<ns3_AstXmlNode> _sm_expr9, _sm_expr12;
     ns18_semaSpanHoistId = ns18_semaSpanHoistId + 1;
     __sm_catC0 = strCountDigits(((*&ns18_semaSpanHoistId)));
     name.resize(8 + __sm_catC0);
@@ -117561,51 +117567,54 @@ void ns18_semaSpanBinding(ns3_AstXmlNode* _sm_out, ns18_Analyzer* self, Str root
     std::memcpy(__sm_catP, "_sm_span", 8);
     __sm_catP = __sm_catP + 8;
     strAddInt(__sm_catP, ((*&ns18_semaSpanHoistId)), __sm_catC0);
-    ns18_semaSpanBuffer(&init, root, conversion, line, column, __sm_stringTable[1637]);
-    _sm_base4 = &init;
-    ns18_exprType(&spanType, self, _sm_base4);
-    _sm_expr2 = ns2_xmlIsEmpty(&spanType);
-    if (_sm_expr2) goto L1;
+    ns2_xmlKind(&_sm_expr2, &rootType);
+    _sm_expr3 = ns3_AstNodeCategory::TypeReference;
+    reference = _sm_expr2 == _sm_expr3;
+    ns18_semaSpanBuffer(&init, root, conversion, line, column, __sm_stringTable[1637], reference);
+    _sm_base5 = &init;
+    ns18_exprType(&spanType, self, _sm_base5);
+    _sm_expr4 = ns2_xmlIsEmpty(&spanType);
+    if (_sm_expr4) goto L1;
     goto L4;
     L1:;
-    ns18_semaReceiverOuter(&_sm_expr3, self, &rootType);
-    ns18_semWrapElement(&element, _sm_expr3);
-    _sm_expr2 = ns2_xmlIsEmpty(&element);
-    _sm_expr5 = !_sm_expr2;
-    if (_sm_expr5) goto L3;
+    ns18_semaReceiverOuter(&_sm_expr5, self, &rootType);
+    ns18_semWrapElement(&element, _sm_expr5);
+    _sm_expr4 = ns2_xmlIsEmpty(&element);
+    _sm_expr7 = !_sm_expr4;
+    if (_sm_expr7) goto L3;
     goto L4;
     L3:;
     ns18_semaPosAttrs(&genericAttrs, line, column);
-    _sm_expr6 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, __sm_stringTable[1377]};
-    simse_list_append(genericAttrs, _sm_expr6);
-    _sm_expr7 = Array<ns3_AstXmlNode>();
-    spanType = ns3_AstXmlNode{ns3_AstNodeKind::Type, ns3_AstNodeCategory::TypeGeneric, genericAttrs, _sm_expr7};
+    _sm_expr8 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, __sm_stringTable[1377]};
+    simse_list_append(genericAttrs, _sm_expr8);
+    _sm_expr9 = Array<ns3_AstXmlNode>();
+    spanType = ns3_AstXmlNode{ns3_AstNodeKind::Type, ns3_AstNodeCategory::TypeGeneric, genericAttrs, _sm_expr9};
     argNode = element;
     argNode.name = ns3_AstNodeKind::TypeArg;
-    _sm_base12 = &spanType;
-    ns2_xmlAddChild(_sm_base12, argNode);
+    _sm_base13 = &spanType;
+    ns2_xmlAddChild(_sm_base13, argNode);
     L4:;
     ns18_semaPosAttrs(&attrs, line, column);
-    _sm_expr8 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, name};
-    simse_list_append(attrs, _sm_expr8);
-    _sm_expr9 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::IsVar, __sm_stringTable[1439]};
-    simse_list_append(attrs, _sm_expr9);
-    _sm_expr10 = Array<ns3_AstXmlNode>();
-    decl = ns3_AstXmlNode{ns3_AstNodeKind::Stmt, ns3_AstNodeCategory::StmtVarDecl, attrs, _sm_expr10};
-    _sm_expr2 = ns2_xmlIsEmpty(&spanType);
-    _sm_expr5 = !_sm_expr2;
-    if (_sm_expr5) goto L5;
+    _sm_expr10 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, name};
+    simse_list_append(attrs, _sm_expr10);
+    _sm_expr11 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::IsVar, __sm_stringTable[1439]};
+    simse_list_append(attrs, _sm_expr11);
+    _sm_expr12 = Array<ns3_AstXmlNode>();
+    decl = ns3_AstXmlNode{ns3_AstNodeKind::Stmt, ns3_AstNodeCategory::StmtVarDecl, attrs, _sm_expr12};
+    _sm_expr4 = ns2_xmlIsEmpty(&spanType);
+    _sm_expr7 = !_sm_expr4;
+    if (_sm_expr7) goto L5;
     goto L6;
     L5:;
     typeNode = spanType;
     typeNode.name = ns3_AstNodeKind::Type;
-    _sm_base19 = &decl;
-    ns2_xmlAddChild(_sm_base19, typeNode);
+    _sm_base20 = &decl;
+    ns2_xmlAddChild(_sm_base20, typeNode);
     L6:;
     initChild = init;
     initChild.name = ns3_AstNodeKind::Init;
-    _sm_base21 = &decl;
-    ns2_xmlAddChild(_sm_base21, initChild);
+    _sm_base22 = &decl;
+    ns2_xmlAddChild(_sm_base22, initChild);
     *_sm_out = decl;
     return;
 }
@@ -117622,19 +117631,19 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     ns3_AstXmlNode _sm_base5, _sm_base8, _sm_base27, _sm_base29, rootExpr, rootType, binding;
     List<Str>* _sm_base6, * _sm_base9;
     Str _sm_base12, _sm_base14, _sm_base15, _sm_base19, _sm_base22, _sm_base25, _sm_base26, _sm_base28,
-        _sm_base30, _sm_base31, _sm_base34, _sm_base37, _sm_base42, _sm_base45, _sm_base48, _sm_base51,
-        _sm_base53, _sm_base55, _sm_base57, _sm_base60, _sm_base62, _sm_base64, _sm_base66, conversion, slot,
-        fileDiag, lineDiag, _sm_expr42, _sm_fileDiag_2, _sm_lineDiag_2, _sm_expr46;
+        _sm_base30, _sm_base31, _sm_base34, _sm_base37, _sm_base42, _sm_base45, _sm_base48, _sm_base52,
+        _sm_base54, _sm_base56, _sm_base58, _sm_base62, _sm_base64, _sm_base66, _sm_base68, conversion, slot,
+        fileDiag, lineDiag, _sm_expr44, _sm_fileDiag_2, _sm_lineDiag_2, _sm_expr50;
     Dictionary<Str, Bool>* _sm_base13;
     List<ns3_AstNodeAttribute>* _sm_base20;
-    ns3_AstXmlNode* _sm_base21, * _sm_base23, * _sm_base32, * _sm_base39, * _sm_base40, * _sm_base50,
-        * _sm_base59, * loop, * cond, * bodyNode, * _sm_expr36, * _sm_stmt_2, * _sm_stmt_3;
+    ns3_AstXmlNode* _sm_base21, * _sm_base23, * _sm_base32, * _sm_base39, * _sm_base40, * _sm_base51,
+        * _sm_base61, * loop, * cond, * bodyNode, * _sm_expr36, * _sm_stmt_2, * _sm_stmt_3;
     Int inserted, _sm_expr6, at, stmtAt, immobileAt, line, column, _sm_expr38;
-    Bool _sm_expr1, stable, placeCtx, _sm_expr28, bind;
+    Bool _sm_expr1, stable, placeCtx, _sm_expr28, bind, _sm_reference_2, reference;
     ns3_AstNodeCategory _sm_expr2, _sm_expr3, rootKind;
     List<ns3_AstXmlNode> body;
     List<Str> roots;
-    Span<ns3_AstXmlNode> _sm_expr9, _sm_expr39, _sm_expr43;
+    Span<ns3_AstXmlNode> _sm_expr9, _sm_expr41, _sm_expr47;
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for16, _sm_for17, _sm_for18;
     Span<Str> _sm_expr11;
     Span_iter_yieldable<Str> _sm_for19;
@@ -117853,33 +117862,36 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     _sm_expr38 = index + shift;
     ns18_semaStmtInsertBefore(container, _sm_expr38, binding);
     ns18_semaSpanBindingName(&slot, &binding);
-    _sm_base50 = cond;
-    _sm_base51 = *(root);
-    ns18_semaSpanRewrite(self, _sm_base50, _sm_base51, conversion, slot);
-    _sm_expr39 = simse_spanOf(&body);
-    _sm_for17 = iter(simse_addressOf(_sm_expr39));
+    ns2_xmlKind(&_sm_expr2, &rootType);
+    _sm_expr3 = ns3_AstNodeCategory::TypeReference;
+    _sm_reference_2 = _sm_expr2 == _sm_expr3;
+    _sm_base51 = cond;
+    _sm_base52 = *(root);
+    ns18_semaSpanRewrite(self, _sm_base51, _sm_base52, conversion, slot, _sm_reference_2);
+    _sm_expr41 = simse_spanOf(&body);
+    _sm_for17 = iter(simse_addressOf(_sm_expr41));
     L48:;
     _sm_expr1 = tryAdvance(&_sm_for17, &_sm_stmt_2);
     if (!(_sm_expr1)) goto L49;
-    _sm_base53 = *(root);
-    ns18_semaSpanRewrite(self, _sm_stmt_2, _sm_base53, conversion, slot);
+    _sm_base54 = *(root);
+    ns18_semaSpanRewrite(self, _sm_stmt_2, _sm_base54, conversion, slot, _sm_reference_2);
     goto L48;
     L49:;
     inserted = inserted + 1;
-    _sm_base55 = __sm_stringTable[1425];
-    _sm_expr1 = ns3_diagOn(&_sm_base55);
+    _sm_base56 = __sm_stringTable[1425];
+    _sm_expr1 = ns3_diagOn(&_sm_base56);
     if (_sm_expr1) goto L50;
     goto L13;
     L50:;
     fileDiag = self->file;
     ns18_semaTraceLine(&lineDiag, loop);
-    _sm_base57 = *(root);
-    _sm_expr42.resize(33 + _sm_base57.size() + conversion.size() + slot.size() + fileDiag.size() + lineDiag.size());
-    __sm_catP = simse_str_data(&_sm_expr42);
+    _sm_base58 = *(root);
+    _sm_expr44.resize(33 + _sm_base58.size() + conversion.size() + slot.size() + fileDiag.size() + lineDiag.size());
+    __sm_catP = simse_str_data(&_sm_expr44);
     std::memcpy(__sm_catP, "hoistSpan ", 10);
     __sm_catP = __sm_catP + 10;
-    std::memcpy(__sm_catP, _sm_base57.data(), _sm_base57.size());
-    __sm_catP = __sm_catP + _sm_base57.size();
+    std::memcpy(__sm_catP, _sm_base58.data(), _sm_base58.size());
+    __sm_catP = __sm_catP + _sm_base58.size();
     std::memcpy(__sm_catP, " -> ", 4);
     __sm_catP = __sm_catP + 4;
     std::memcpy(__sm_catP, conversion.data(), conversion.size());
@@ -117895,35 +117907,38 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     std::memcpy(__sm_catP, " line=", 6);
     __sm_catP = __sm_catP + 6;
     std::memcpy(__sm_catP, lineDiag.data(), lineDiag.size());
-    ns3_diagTrace(__sm_stringTable[1425], _sm_expr42);
+    ns3_diagTrace(__sm_stringTable[1425], _sm_expr44);
     goto L13;
     L47:;
-    _sm_base59 = cond;
-    _sm_base60 = *(root);
-    ns18_semaSpanRewrite(self, _sm_base59, _sm_base60, conversion, __sm_stringTable[1637]);
-    _sm_expr43 = simse_spanOf(&body);
-    _sm_for18 = iter(simse_addressOf(_sm_expr43));
+    ns2_xmlKind(&_sm_expr2, &rootType);
+    _sm_expr3 = ns3_AstNodeCategory::TypeReference;
+    reference = _sm_expr2 == _sm_expr3;
+    _sm_base61 = cond;
+    _sm_base62 = *(root);
+    ns18_semaSpanRewrite(self, _sm_base61, _sm_base62, conversion, __sm_stringTable[1637], reference);
+    _sm_expr47 = simse_spanOf(&body);
+    _sm_for18 = iter(simse_addressOf(_sm_expr47));
     L52:;
     _sm_expr1 = tryAdvance(&_sm_for18, &_sm_stmt_3);
     if (!(_sm_expr1)) goto L53;
-    _sm_base62 = *(root);
-    ns18_semaSpanRewrite(self, _sm_stmt_3, _sm_base62, conversion, __sm_stringTable[1637]);
+    _sm_base64 = *(root);
+    ns18_semaSpanRewrite(self, _sm_stmt_3, _sm_base64, conversion, __sm_stringTable[1637], reference);
     goto L52;
     L53:;
-    _sm_base64 = __sm_stringTable[1425];
-    _sm_expr1 = ns3_diagOn(&_sm_base64);
+    _sm_base66 = __sm_stringTable[1425];
+    _sm_expr1 = ns3_diagOn(&_sm_base66);
     if (_sm_expr1) goto L54;
     goto L13;
     L54:;
     _sm_fileDiag_2 = self->file;
     ns18_semaTraceLine(&_sm_lineDiag_2, loop);
-    _sm_base66 = *(root);
-    _sm_expr46.resize(26 + _sm_base66.size() + conversion.size() + _sm_fileDiag_2.size() + _sm_lineDiag_2.size());
-    __sm_catP = simse_str_data(&_sm_expr46);
+    _sm_base68 = *(root);
+    _sm_expr50.resize(26 + _sm_base68.size() + conversion.size() + _sm_fileDiag_2.size() + _sm_lineDiag_2.size());
+    __sm_catP = simse_str_data(&_sm_expr50);
     std::memcpy(__sm_catP, "hoistSpan ", 10);
     __sm_catP = __sm_catP + 10;
-    std::memcpy(__sm_catP, _sm_base66.data(), _sm_base66.size());
-    __sm_catP = __sm_catP + _sm_base66.size();
+    std::memcpy(__sm_catP, _sm_base68.data(), _sm_base68.size());
+    __sm_catP = __sm_catP + _sm_base68.size();
     std::memcpy(__sm_catP, " -> ", 4);
     __sm_catP = __sm_catP + 4;
     std::memcpy(__sm_catP, conversion.data(), conversion.size());
@@ -117935,7 +117950,7 @@ Int ns18_hoistSpanAt(ns18_Analyzer* self, ns3_AstXmlNode* container, List<ns3_As
     std::memcpy(__sm_catP, " line=", 6);
     __sm_catP = __sm_catP + 6;
     std::memcpy(__sm_catP, _sm_lineDiag_2.data(), _sm_lineDiag_2.size());
-    ns3_diagTrace(__sm_stringTable[1425], _sm_expr46);
+    ns3_diagTrace(__sm_stringTable[1425], _sm_expr50);
     goto L13;
     L14:;
     return inserted;
@@ -118073,7 +118088,7 @@ void ns18_semaSpanCollectIndexRoots(ns3_AstXmlNode node, List<Str>* roots) {
     L9:;
 }
 // src/sema/SemaCall.kt
-void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, Str conversion, Str slot) {
+void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, Str conversion, Str slot, Bool reference) {
     Array<ns3_AstXmlNode>* _sm_base1, * _sm_base16;
     Str _sm_base6, _sm_base11, _sm_base14;
     Int _sm_expr1, _sm_expr2, at, _sm_expr6, _sm_expr29, _sm_expr30, atC;
@@ -118087,7 +118102,7 @@ void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, S
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for23;
     _sm_expr1 = ns2_xmlLine(node);
     _sm_expr2 = ns2_xmlColumn(node);
-    ns18_semaSpanBuffer(&buffer, root, conversion, _sm_expr1, _sm_expr2, slot);
+    ns18_semaSpanBuffer(&buffer, root, conversion, _sm_expr1, _sm_expr2, slot, reference);
     ns2_xmlKind(&_sm_expr3, node);
     _sm_expr4 = ns3_AstNodeCategory::ExprIndex;
     _sm_expr5 = _sm_expr3 == _sm_expr4;
@@ -118160,7 +118175,7 @@ void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, S
     L14:;
     _sm_expr29 = ns2_xmlLine(node);
     _sm_expr30 = ns2_xmlColumn(node);
-    ns18_semaSpanBuffer(&second, root, conversion, _sm_expr29, _sm_expr30, slot);
+    ns18_semaSpanBuffer(&second, root, conversion, _sm_expr29, _sm_expr30, slot, reference);
     second.name = ns3_AstNodeKind::Receiver;
     swapped = false;
     atC = 0;
@@ -118194,12 +118209,46 @@ void ns18_semaSpanRewrite(ns18_Analyzer* self, ns3_AstXmlNode* node, Str root, S
     L23:;
     _sm_expr5 = tryAdvance(&_sm_for23, &child);
     if (!(_sm_expr5)) goto L24;
-    ns18_semaSpanRewrite(self, child, root, conversion, slot);
+    ns18_semaSpanRewrite(self, child, root, conversion, slot, reference);
     goto L23;
     L24:;
 }
 // src/sema/SemaCall.kt
-void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int line, Int column, Str slot) {
+void ns18_semaDerefOf(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode operand, Int line, Int column) {
+    ns3_AstXmlNode* _sm_base4;
+    ns3_AstXmlNode inner, deref;
+    List<ns3_AstNodeAttribute> attrs;
+    Array<ns3_AstXmlNode> _sm_expr1;
+    inner = operand;
+    inner.name = ns3_AstNodeKind::Operand;
+    ns18_semaPosAttrs(&attrs, line, column);
+    _sm_expr1 = Array<ns3_AstXmlNode>();
+    deref = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprDeref, attrs, _sm_expr1};
+    _sm_base4 = &deref;
+    ns2_xmlAddChild(_sm_base4, inner);
+    *_sm_out = deref;
+    return;
+}
+// src/sema/SemaCall.kt
+void ns18_semaSpanArgument(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode argument, ns3_AstXmlNode receiverType, Int line, Int column) {
+    ns3_AstNodeCategory _sm_expr1, _sm_expr2;
+    Bool _sm_expr3;
+    ns3_AstXmlNode _sm_expr4;
+    ns2_xmlKind(&_sm_expr1, &receiverType);
+    _sm_expr2 = ns3_AstNodeCategory::TypeReference;
+    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    if (_sm_expr3) goto L1;
+    goto L2;
+    L1:;
+    *_sm_out = argument;
+    return;
+    L2:;
+    ns18_semaDerefOf(&_sm_expr4, argument, line, column);
+    *_sm_out = _sm_expr4;
+    return;
+}
+// src/sema/SemaCall.kt
+void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int line, Int column, Str slot, Bool reference) {
     List<ns3_AstNodeAttribute>* _sm_base18;
     ns3_AstXmlNode* _sm_base21, * _sm_base22;
     Span<Char> _sm_expr1;
@@ -118242,6 +118291,11 @@ void ns18_semaSpanBuffer(ns3_AstXmlNode* _sm_out, Str root, Str conversion, Int 
     simse_list_append(rootAttrs, _sm_expr14);
     _sm_expr15 = Array<ns3_AstXmlNode>();
     rootExpr = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprName, rootAttrs, _sm_expr15};
+    if (reference) goto L3;
+    goto L4;
+    L3:;
+    ns18_semaDerefOf(&rootExpr, rootExpr, line, column);
+    L4:;
     rootExpr.name = ns3_AstNodeKind::Arg;
     _sm_expr16 = List<ns3_AstNodeAttribute>();
     _sm_expr17 = Array<ns3_AstXmlNode>();
