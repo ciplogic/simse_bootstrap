@@ -4153,6 +4153,7 @@ void ns11_argumentType(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstX
 Int ns11_packStart(ns11_IlExtractor* self, ns3_AstXmlNode* target, List<ns3_AstXmlNode>* args);
 Int ns11_packArguments(ns11_IlExtractor* self, ns3_AstXmlNode target, List<ns3_AstXmlNode> args, Int from);
 Int ns11_readThrough(ns11_IlExtractor* self, ns3_AstXmlNode* pointeeType, Int from);
+Int ns11_boxSource(ns11_IlExtractor* self, ns3_AstXmlNode* arg);
 Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNode* param, ns3_AstXmlNode* arg, Bool outPos);
 Int ns11_addVar(ns11_IlExtractor* self, Str* name, Str* typeText, ns11_IlVarKind kind, ns3_AstXmlNode* typeNode);
 void ns11_setSlotType(ns11_IlExtractor* self, Int slot, ns3_AstXmlNode typeNode);
@@ -60347,6 +60348,28 @@ Int ns11_readThrough(ns11_IlExtractor* self, ns3_AstXmlNode* pointeeType, Int fr
     return slot;
 }
 // src/linear/LinearFormExpr.kt
+Int ns11_boxSource(ns11_IlExtractor* self, ns3_AstXmlNode* arg) {
+    ns3_AstXmlNode* _sm_base1;
+    Str _sm_expr1, _sm_expr3;
+    Bool _sm_expr2;
+    ns3_AstXmlNode typeNode;
+    Int copy, _sm_expr4;
+    ns11_yldLiteralType(&_sm_expr1, arg);
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr1))), __sm_stringTable[1640]));
+    if (_sm_expr2) goto L1;
+    goto L2;
+    L1:;
+    typeNode = ns11_valueType(self, arg);
+    _sm_base1 = &typeNode;
+    _sm_expr3 = ns11_slotTypeText(self, _sm_base1);
+    copy = ns11_freshSlot(self, &_sm_expr3, &typeNode);
+    ns11_into(self, copy, arg);
+    return copy;
+    L2:;
+    _sm_expr4 = ns11_operandOf(self, arg);
+    return _sm_expr4;
+}
+// src/linear/LinearFormExpr.kt
 Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNode* param, ns3_AstXmlNode* arg, Bool outPos) {
     Char* __sm_catP;
     Str _sm_base9, _sm_base11, slotName, fnName, _sm_expr31, givenText, givenArticle, wantedText,
@@ -60730,7 +60753,7 @@ Int ns11_convertArgument(ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_Ast
     _sm_expr15 = ns11_operandOf(self, arg);
     return _sm_expr15;
     L79:;
-    source = ns11_operandOf(self, arg);
+    source = ns11_boxSource(self, arg);
     _sm_expr3 = !haveValue;
     if (_sm_expr3) goto L81;
     goto L82;
@@ -66741,7 +66764,7 @@ void ns11_into(ns11_IlExtractor* self, Int slot, ns3_AstXmlNode* e) {
     ns11_call(self, slot, _sm_base39);
     return;
     L38:;
-    _sm_expr60 = ns11_operandOf(self, operand);
+    _sm_expr60 = ns11_boxSource(self, operand);
     ns11_ilOps2(&_sm_expr61, slot, _sm_expr60);
     ns11_emit(self, ns11_IlOpKind::Box, &_sm_expr61);
     return;
