@@ -2277,6 +2277,11 @@ inline void simse_write(double value, FILE* out) {
     std::fprintf(out, "%g", value);
 }
 
+template <class T> requires std::is_enum_v<T>
+inline void simse_write(T value, FILE* out) {
+    std::fprintf(out, "%d", (int) value);
+}
+
 template <class T>
 inline void simse_print(const T& value, FILE* out) {
     simse_write(value, out);
@@ -4123,6 +4128,8 @@ void ns11_argumentType(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstX
 Int ns11_packStart(ns11_IlExtractor* self, ns3_AstXmlNode* target, List<ns3_AstXmlNode>* args);
 Int ns11_packArguments(ns11_IlExtractor* self, ns3_AstXmlNode target, List<ns3_AstXmlNode> args, Int from, Dictionary<Str, ns3_AstXmlNode>* bindings, List<Str>* typeParams);
 void ns11_ilStringItem(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNode item);
+Bool ns11_ilItemIsEnum(ns3_AstXmlNode pointee, ns11_IlExtractor* ex);
+void ns11_ilItemCallOn(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode receiver, Str name, ns3_AstXmlNode item);
 void ns11_ilAtItem(ns3_AstXmlNode* node, ns3_AstXmlNode item);
 Int ns11_readThrough(ns11_IlExtractor* self, ns3_AstXmlNode* pointeeType, Int from);
 Int ns11_boxSource(ns11_IlExtractor* self, ns3_AstXmlNode* arg);
@@ -63410,17 +63417,13 @@ Int ns11_packArguments(ns11_IlExtractor* self, ns3_AstXmlNode target, List<ns3_A
 }
 // src/linear/LinearFormExpr.kt
 void ns11_ilStringItem(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstXmlNode* callee, ns3_AstXmlNode item) {
-    ns3_AstXmlNode* _sm_base3, * _sm_base6, * _sm_base9, * _sm_base10, * _sm_base13, * _sm_base26,
-        * _sm_base27, * _sm_base30, * _sm_base32;
-    List<ns3_AstNodeAttribute>* _sm_base25;
+    ns3_AstXmlNode* _sm_base4, * _sm_base8, * _sm_base9, * _sm_base12;
+    ns11_IlExtractor* _sm_base6;
     Str* _sm_expr1;
-    Bool _sm_expr2, _sm_expr3;
-    ns3_AstXmlNode type, _sm_expr6, receiver, typeNode, member, call;
-    Str text, _sm_expr8, _sm_expr10, boundName;
-    Int bound, _sm_expr11, _sm_expr12;
-    List<ns3_AstNodeAttribute> _sm_expr13, _sm_expr16;
-    Array<ns3_AstXmlNode> _sm_expr14, _sm_expr17;
-    ns3_AstNodeAttribute _sm_expr15;
+    Bool _sm_expr2, _sm_expr3, isEnum;
+    ns3_AstXmlNode type, pointee, receiver, typeNode, _sm_expr11;
+    Str text, _sm_expr6, _sm_expr8, boundName, member;
+    Int bound, _sm_expr9, _sm_expr10;
     _sm_expr1 = ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name);
     _sm_expr2 = ns17_tcIsStringifyBuiltin(_sm_expr1);
     _sm_expr3 = !_sm_expr2;
@@ -63438,62 +63441,100 @@ void ns11_ilStringItem(ns3_AstXmlNode* _sm_out, ns11_IlExtractor* self, ns3_AstX
     *_sm_out = item;
     return;
     L4:;
-    _sm_base3 = &type;
-    ns11_ilTypeText(&text, _sm_base3);
-    _sm_expr2 = ns11_ilIsHandleType(&type);
+    ns17_semPointee(&pointee, &type);
+    _sm_base4 = &pointee;
+    ns11_ilTypeText(&text, _sm_base4);
+    _sm_expr2 = ns11_ilConcatAppends(&text);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    ns17_semPointee(&_sm_expr6, &type);
-    _sm_base6 = &_sm_expr6;
-    ns11_ilTypeText(&text, _sm_base6);
+    *_sm_out = item;
+    return;
     L6:;
-    _sm_expr2 = ns11_ilConcatAppends(&text);
+    _sm_base6 = self;
+    isEnum = ns11_ilItemIsEnum(pointee, _sm_base6);
+    receiver = item;
+    if (isEnum) goto L8;
+    ns11_yldLiteralType(&_sm_expr6, &receiver);
+    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr6))), __sm_stringTable[1640]));
     if (_sm_expr2) goto L7;
     goto L8;
     L7:;
-    *_sm_out = item;
-    return;
-    L8:;
-    receiver = item;
-    ns11_yldLiteralType(&_sm_expr8, &receiver);
-    _sm_expr2 = (!equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr8))), __sm_stringTable[1640]));
-    if (_sm_expr2) goto L9;
-    goto L10;
-    L9:;
-    _sm_base9 = &receiver;
-    typeNode = ns11_valueType(self, _sm_base9);
-    _sm_base10 = &typeNode;
-    _sm_expr10 = ns11_slotTypeText(self, _sm_base10);
-    bound = ns11_freshSlot(self, &_sm_expr10, &typeNode);
-    _sm_base13 = &receiver;
-    ns11_into(self, bound, _sm_base13);
+    _sm_base8 = &receiver;
+    typeNode = ns11_valueType(self, _sm_base8);
+    _sm_base9 = &typeNode;
+    _sm_expr8 = ns11_slotTypeText(self, _sm_base9);
+    bound = ns11_freshSlot(self, &_sm_expr8, &typeNode);
+    _sm_base12 = &receiver;
+    ns11_into(self, bound, _sm_base12);
     boundName = (simse_addressOf((*(simse_addressOf((simse_addressOf(self->out))->vars)))[bound]))->name;
-    _sm_expr11 = ns2_xmlLine(&receiver);
-    _sm_expr12 = ns2_xmlColumn(&receiver);
-    ns11_linName(&receiver, ns3_AstNodeKind::Receiver, &boundName, _sm_expr11, _sm_expr12);
+    _sm_expr9 = ns2_xmlLine(&receiver);
+    _sm_expr10 = ns2_xmlColumn(&receiver);
+    ns11_linName(&receiver, ns3_AstNodeKind::Receiver, &boundName, _sm_expr9, _sm_expr10);
+    L8:;
+    member = __sm_stringTable[1068];
+    if (isEnum) goto L10;
     goto L11;
     L10:;
-    receiver.name = ns3_AstNodeKind::Receiver;
+    member = __sm_stringTable[1334];
     L11:;
-    _sm_expr13 = List<ns3_AstNodeAttribute>();
-    _sm_expr14 = Array<ns3_AstXmlNode>();
-    member = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprMember, _sm_expr13, _sm_expr14};
-    _sm_expr15 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, __sm_stringTable[1068]};
-    _sm_base25 = simse_addressOf(member.attributes);
-    simse_list_append((*_sm_base25), _sm_expr15);
-    _sm_base26 = &member;
-    ns11_ilAtItem(_sm_base26, item);
-    _sm_base27 = &member;
-    ns2_xmlAddChild(_sm_base27, receiver);
-    _sm_expr16 = List<ns3_AstNodeAttribute>();
-    _sm_expr17 = Array<ns3_AstXmlNode>();
-    call = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprCall, _sm_expr16, _sm_expr17};
-    _sm_base30 = &call;
-    ns11_ilAtItem(_sm_base30, item);
+    ns11_ilItemCallOn(&_sm_expr11, receiver, member, item);
+    *_sm_out = _sm_expr11;
+    return;
+}
+// src/linear/LinearFormExpr.kt
+Bool ns11_ilItemIsEnum(ns3_AstXmlNode pointee, ns11_IlExtractor* ex) {
+    Dictionary<Str, Bool>* _sm_base6;
+    Str _sm_base9;
+    ns3_AstNodeCategory _sm_expr1, _sm_expr2;
+    Bool _sm_expr3;
+    ns17_SemFacts* _sm_expr4;
+    Str* _sm_expr6;
+    ns2_xmlKind(&_sm_expr1, &pointee);
+    _sm_expr2 = ns3_AstNodeCategory::TypeNamed;
+    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    if (_sm_expr3) goto L1;
+    _sm_expr4 = (simse_addressOf(ex->fn))->facts;
+    _sm_expr3 = _sm_expr4 == nullptr;
+    if (_sm_expr3) goto L1;
+    goto L2;
+    L1:;
+    return false;
+    L2:;
+    _sm_expr6 = ns2_xmlAttr(&pointee, ns3_AstNodeAttributeKind::Name);
+    _sm_base6 = simse_addressOf((simse_addressOf(ex->fn))->facts->enumNames);
+    _sm_base9 = *(_sm_expr6);
+    _sm_expr3 = simse_dict_has((*_sm_base6), _sm_base9);
+    return _sm_expr3;
+}
+// src/linear/LinearFormExpr.kt
+void ns11_ilItemCallOn(ns3_AstXmlNode* _sm_out, ns3_AstXmlNode receiver, Str name, ns3_AstXmlNode item) {
+    List<ns3_AstNodeAttribute>* _sm_base5;
+    ns3_AstXmlNode* _sm_base6, * _sm_base7, * _sm_base10, * _sm_base12;
+    ns3_AstXmlNode self, member, call;
+    List<ns3_AstNodeAttribute> _sm_expr1, _sm_expr4;
+    Array<ns3_AstXmlNode> _sm_expr2, _sm_expr5;
+    ns3_AstNodeAttribute _sm_expr3;
+    self = receiver;
+    self.name = ns3_AstNodeKind::Receiver;
+    _sm_expr1 = List<ns3_AstNodeAttribute>();
+    _sm_expr2 = Array<ns3_AstXmlNode>();
+    member = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprMember, _sm_expr1, _sm_expr2};
+    _sm_expr3 = ns3_AstNodeAttribute{ns3_AstNodeAttributeKind::Name, name};
+    _sm_base5 = simse_addressOf(member.attributes);
+    simse_list_append((*_sm_base5), _sm_expr3);
+    _sm_base6 = &member;
+    ns11_ilAtItem(_sm_base6, item);
+    _sm_base7 = &member;
+    ns2_xmlAddChild(_sm_base7, self);
+    _sm_expr4 = List<ns3_AstNodeAttribute>();
+    _sm_expr5 = Array<ns3_AstXmlNode>();
+    call = ns3_AstXmlNode{ns3_AstNodeKind::Expr, ns3_AstNodeCategory::ExprCall, _sm_expr4, _sm_expr5};
+    _sm_base10 = &call;
+    ns11_ilAtItem(_sm_base10, item);
     member.name = ns3_AstNodeKind::Callee;
-    _sm_base32 = &call;
-    ns2_xmlAddChild(_sm_base32, member);
+    _sm_base12 = &call;
+    ns2_xmlAddChild(_sm_base12, member);
     *_sm_out = call;
     return;
 }
