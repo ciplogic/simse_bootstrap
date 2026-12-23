@@ -31848,8 +31848,9 @@ void ns1_ilConcatPoolOf(ns1_IlConcatPool* _sm_out, ns11_IlBody* il) {
     Bool _sm_expr2, _sm_expr6, inPlace;
     ns11_IlOpKind _sm_expr3, _sm_expr4;
     Int _sm_expr7, _sm_expr10, counts, j, part, _sm_expr18;
-    Str text, _sm_expr24;
+    Str text, _sm_text_2;
     Char _sm_expr20;
+    Span<Char> _sm_expr25;
     pool = ns1_IlConcatPool{false, false, 0};
     _sm_expr1 = simse_spanOf(simse_addressOf(il->ops));
     _sm_for1 = iter(simse_addressOf(_sm_expr1));
@@ -31916,8 +31917,13 @@ void ns1_ilConcatPoolOf(ns1_IlConcatPool* _sm_out, ns11_IlBody* il) {
     goto L19;
     L12:;
     pool.pointer = true;
-    ns11_ilConcatValueText(&_sm_expr24, il, part);
-    _sm_expr2 = ns11_ilConcatNumberOk(&_sm_expr24);
+    ns11_ilConcatValueText(&_sm_text_2, il, part);
+    _sm_expr2 = ns11_ilConcatNumberOk(&_sm_text_2);
+    if (_sm_expr2) goto L20;
+    goto L19;
+    L20:;
+    _sm_expr25 = simse_spanOfStr(&_sm_text_2);
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr25), __sm_stringTable[1368]));
     if (_sm_expr2) goto L18;
     goto L19;
     L18:;
@@ -31928,9 +31934,9 @@ void ns1_ilConcatPoolOf(ns1_IlConcatPool* _sm_out, ns11_IlBody* il) {
     L6:;
     _sm_expr7 = pool.counts;
     _sm_expr2 = counts > _sm_expr7;
-    if (_sm_expr2) goto L20;
+    if (_sm_expr2) goto L21;
     goto L1;
-    L20:;
+    L21:;
     pool.counts = counts;
     goto L1;
     L2:;
@@ -58107,7 +58113,6 @@ void ns11_linLowerRoundsReport(Str* _sm_out) {
 // src/linear/Linear.kt
 void ns11_linLowerForEmissionInner(List<ns3_AstXmlNode>* _sm_out, List<ns3_AstXmlNode>* body, Str* where) {
     Char* __sm_catP;
-    Int __sm_catC0;
     List<ns3_AstXmlNode>* _sm_base1, * _sm_base2, * _sm_base3, * _sm_base4;
     List<Str>* _sm_base10;
     List<ns3_AstXmlNode> current;
