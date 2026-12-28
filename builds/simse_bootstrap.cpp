@@ -988,6 +988,8 @@ struct ns11_IlBody {
     List<ns11_IlOp> ops;
     List<Int> lines;
     List<Int> cols;
+    Dictionary<Str, Str> namePackages;
+    Dictionary<Str, Str> nameSymbols;
 };
 SIMSE_PACK_POP
 // src/linear/LinearForm.kt
@@ -1954,6 +1956,7 @@ struct ns17_SemFacts {
     Dictionary<Str, List<ns17_SemExtFact>> nativeExtensions;
     Dictionary<Str, ns3_AstXmlNode> statics;
     Dictionary<Str, Str> nativeSymbols;
+    Dictionary<Str, Str> functionPackages;
 };
 SIMSE_PACK_POP
 // src/sema/Sema.kt
@@ -3562,7 +3565,7 @@ Bool ns1_ilReadsThrough(ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, 
 void ns1_ilSubtypeText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, ns1_IlVal v, ns3_AstXmlNode* expected);
 void ns1_ilSliceText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, ns1_IlVal source, ns3_AstXmlNode* expectedPointee, Str* expectedName);
 void ns1_ilValInner(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, ns1_IlVal v, ns3_AstXmlNode* expected);
-void ns1_ilNameText(Str* _sm_out, ns1_Emitter* self, Str* name);
+void ns1_ilNameText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, Str* name);
 void ns1_ilOperandKind(ns1_NameKind* _sm_out, ns1_Emitter* self, ns1_IlVal* v);
 void ns1_ilMemberAccess(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, ns1_IlVal base, Str name);
 void ns1_ilDerefText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFrame* frame, ns1_IlVal operandVal);
@@ -4186,6 +4189,7 @@ void ns11_tcCheckMemberRead(ns11_IlExtractor* self, ns3_AstXmlNode* lhs, Str* me
 void ns11_tcCheckMemberCall(ns11_IlExtractor* self, ns3_AstXmlNode* lhs, Str* calleeName, ns3_AstXmlNode* at);
 Int ns11_receiverOf(ns11_IlExtractor* self, ns3_AstXmlNode* e);
 Int ns11_nameOf(ns11_IlExtractor* self, ns3_AstXmlNode* e);
+void ns11_noteValueName(ns11_IlExtractor* self, Str* name);
 void ns11_memberOf(Str* _sm_out, ns11_TskTask* self, Str* name);
 Bool ns11_linHasYield(List<ns3_AstXmlNode> body);
 void ns11_ilContainerStmts(List<ns3_AstXmlNode>* _sm_out, ns3_AstXmlNode* node, ns3_AstNodeKind role);
@@ -14450,11 +14454,12 @@ void ns1_computeMachineSuffixes(ns1_Emitter* self) {
 }
 // src/codegen/CgCore.kt
 void ns1_fillFacts(ns1_Emitter* self, ns17_SemFacts* facts) {
-    Int _sm_iw_6, _sm_iw_5, _sm_iw_4, _sm_iw_3, _sm_iw_2, _sm_iw_1, _sm_iw, index;
-    List<Str> typeNames, enumTypeNames, extensionNames, _sm_expr18, staticNames, nativeNames;
-    Span<Str> _sm_base2, _sm_base8, _sm_base32, _sm_base38, _sm_base45;
+    Int _sm_iw_7, _sm_iw_6, _sm_iw_5, _sm_iw_4, _sm_iw_3, _sm_iw_2, _sm_iw_1, _sm_iw, index;
+    List<Str> typeNames, enumTypeNames, extensionNames, _sm_expr18, staticNames, nativeNames,
+        functionNames;
+    Span<Str> _sm_base2, _sm_base8, _sm_base32, _sm_base38, _sm_base45, _sm_base50;
     Str typeName, enumTypeName, _sm_expr8, _sm_expr10, extensionName, _sm_expr20, staticName, nativeName,
-        _sm_expr25;
+        _sm_expr25, functionName, _sm_expr27;
     Bool _sm_expr1;
     ns3_AstXmlNode* node;
     Dictionary<Str, ns3_AstXmlNode>* _sm_base5, * _sm_base41;
@@ -14475,8 +14480,8 @@ void ns1_fillFacts(ns1_Emitter* self, ns17_SemFacts* facts) {
     ns17_SemExtFact _sm_expr13;
     Dictionary<Str, List<ns17_SemExtFact>>* _sm_base36;
     ns1_CgStatic* entry;
-    Str* symbol;
-    Dictionary<Str, Str>* _sm_base48;
+    Str* symbol, * pkg;
+    Dictionary<Str, Str>* _sm_base48, * _sm_base53;
     typeNames = simse_dict_keys((*(simse_addressOf(self->types))));
     _sm_base2 = simse_spanOf(&typeNames);
     _sm_iw = -1;
@@ -14593,6 +14598,20 @@ void ns1_fillFacts(ns1_Emitter* self, ns17_SemFacts* facts) {
     simse_dict_insert((*_sm_base48), nativeName, _sm_expr25);
     goto L16;
     L17:;
+    functionNames = simse_dict_keys((*(simse_addressOf(self->functionPackages))));
+    _sm_base50 = simse_spanOf(&functionNames);
+    _sm_iw_7 = -1;
+    L18:;
+    _sm_iw_7 = _sm_iw_7 + 1;
+    _sm_expr1 = _sm_iw_7 < _sm_base50.len;
+    if (!(_sm_expr1)) goto L19;
+    functionName = (_sm_base50.ptr[_sm_iw_7]);
+    pkg = simse_dict_getPtr((*(simse_addressOf(self->functionPackages))), functionName);
+    _sm_base53 = simse_addressOf(facts->functionPackages);
+    _sm_expr27 = *pkg;
+    simse_dict_insert((*_sm_base53), functionName, _sm_expr27);
+    goto L18;
+    L19:;
 }
 // src/codegen/CgCore.kt
 void ns1_setActiveTypeParams(ns1_Emitter* self, List<Str>* params) {
@@ -14692,7 +14711,7 @@ void ns1_fnTemplateParams(List<Str>* _sm_out, ns1_Emitter* self, ns1_CgFn* fn) {
 // src/codegen/CgCore.kt
 void ns1_typeArgsString(Str* _sm_out, ns1_Emitter* self, Str* baseName, List<ns3_AstXmlNode>* args) {
     List<Str> rendered;
-    Span_iter_yieldable<ns3_AstXmlNode> _sm_for29;
+    Span_iter_yieldable<ns3_AstXmlNode> _sm_for30;
     Span<ns3_AstXmlNode> _sm_base1;
     ns3_AstXmlNode* arg;
     Bool _sm_expr1;
@@ -14700,9 +14719,9 @@ void ns1_typeArgsString(Str* _sm_out, ns1_Emitter* self, Str* baseName, List<ns3
     Span<Char> _sm_expr4;
     rendered = List<Str>();
     _sm_base1 = simse_spanOf(args);
-    _sm_for29 = iter(simse_addressOf(_sm_base1));
+    _sm_for30 = iter(simse_addressOf(_sm_base1));
     L1:;
-    _sm_expr1 = tryAdvance(&_sm_for29, &arg);
+    _sm_expr1 = tryAdvance(&_sm_for30, &arg);
     if (!(_sm_expr1)) goto L2;
     _sm_expr2 = ns1_type(self, arg);
     simse_list_append(rendered, _sm_expr2);
@@ -14869,7 +14888,7 @@ Str ns1_type(ns1_Emitter* self, ns3_AstXmlNode* typeExpr) {
     List<ns3_AstXmlNode>* _sm_base3, * _sm_base21;
     List<ns3_AstXmlNode> _sm_base4, paramNodes, args;
     List<Str> params;
-    Span_iter_yieldable<ns3_AstXmlNode> _sm_for31;
+    Span_iter_yieldable<ns3_AstXmlNode> _sm_for32;
     Span<ns3_AstXmlNode> _sm_base9;
     Span<Char> _sm_expr44;
     ns2_xmlKind(&kind, typeExpr);
@@ -14978,9 +14997,9 @@ Str ns1_type(ns1_Emitter* self, ns3_AstXmlNode* typeExpr) {
     ns2_xmlChildren(&paramNodes, typeExpr, ns3_AstNodeKind::ParamType);
     params = List<Str>();
     _sm_base9 = simse_spanOf(&paramNodes);
-    _sm_for31 = iter(simse_addressOf(_sm_base9));
+    _sm_for32 = iter(simse_addressOf(_sm_base9));
     L28:;
-    _sm_expr1 = tryAdvance(&_sm_for31, &paramNode);
+    _sm_expr1 = tryAdvance(&_sm_for32, &paramNode);
     if (!(_sm_expr1)) goto L29;
     _sm_expr38 = ns1_type(self, paramNode);
     simse_list_append(params, _sm_expr38);
@@ -33616,7 +33635,7 @@ void ns1_ilValInner(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFram
     goto L10;
     L9:;
     ns1_ilValName(&_sm_base4, &v);
-    ns1_ilNameText(&_sm_expr7, self, &_sm_base4);
+    ns1_ilNameText(&_sm_expr7, self, il, &_sm_base4);
     *_sm_out = _sm_expr7;
     return;
     L10:;
@@ -33770,15 +33789,14 @@ void ns1_ilValInner(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_IlFram
     return;
 }
 // src/codegen/IlPrint.kt
-void ns1_ilNameText(Str* _sm_out, ns1_Emitter* self, Str* name) {
+void ns1_ilNameText(Str* _sm_out, ns1_Emitter* self, ns11_IlBody* il, Str* name) {
     Bool _sm_expr1;
     Span<Char> _sm_expr2;
     ns1_NameKind _sm_expr5, _sm_expr6;
     Dictionary<Str, ns3_AstXmlNode>* _sm_base1;
-    Str _sm_base2, _sm_base4, _sm_expr12, pkg, _sm_base11;
+    Str _sm_base2, _sm_base4, _sm_expr12, _sm_base9, _sm_base13;
     ns1_CgStatic* entry;
-    Opt<Str> nativeOpt;
-    Dictionary<Str, Str>* _sm_base10;
+    Str* namedPkg, * namedSymbol;
     _sm_expr2 = simse_spanOfStr(name);
     _sm_expr1 = equals(simse_addressOf(_sm_expr2), __sm_stringTable[1429]);
     if (_sm_expr1) goto L1;
@@ -33831,24 +33849,23 @@ void ns1_ilNameText(Str* _sm_out, ns1_Emitter* self, Str* name) {
     *_sm_out = _sm_expr12;
     return;
     L12:;
-    ns1_functionPackage(&pkg, self, name);
-    _sm_expr2 = simse_spanOfStr(&pkg);
-    _sm_expr1 = (!equals(simse_addressOf(_sm_expr2), __sm_stringTable[1631]));
+    _sm_base9 = *(name);
+    namedPkg = simse_dict_getPtr((*(simse_addressOf(il->namePackages))), _sm_base9);
+    _sm_expr1 = namedPkg != nullptr;
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
-    ns1_qualify(&_sm_expr12, self, &pkg, name);
+    ns1_qualify(&_sm_expr12, self, namedPkg, name);
     *_sm_out = _sm_expr12;
     return;
     L14:;
-    _sm_base10 = simse_addressOf(self->nativeSymbols);
-    _sm_base11 = *(name);
-    nativeOpt = simse_dict_get((*_sm_base10), _sm_base11);
-    _sm_expr1 = simse_optHasValue(simse_addressOf(nativeOpt));
+    _sm_base13 = *(name);
+    namedSymbol = simse_dict_getPtr((*(simse_addressOf(il->nameSymbols))), _sm_base13);
+    _sm_expr1 = namedSymbol != nullptr;
     if (_sm_expr1) goto L15;
     goto L16;
     L15:;
-    _sm_expr12 = simse_optValue(simse_addressOf(nativeOpt));
+    _sm_expr12 = *namedSymbol;
     *_sm_out = _sm_expr12;
     return;
     L16:;
@@ -55961,6 +55978,7 @@ void ns11_ilEmptyBody(ns11_IlBody* _sm_out) {
     List<ns11_IlMethod> _sm_expr7;
     List<ns11_IlOp> _sm_expr9;
     List<Int> _sm_expr10, _sm_expr11;
+    Dictionary<Str, Str> _sm_expr12, _sm_expr13;
     _sm_expr2 = List<Str>();
     _sm_expr3 = List<ns3_AstXmlNode>();
     _sm_expr4 = Dictionary<Str, ns3_AstXmlNode>();
@@ -55971,7 +55989,9 @@ void ns11_ilEmptyBody(ns11_IlBody* _sm_out) {
     _sm_expr9 = List<ns11_IlOp>();
     _sm_expr10 = List<Int>();
     _sm_expr11 = List<Int>();
-    _sm_expr1 = ns11_IlBody{__sm_stringTable[1631], 0, __sm_stringTable[1631], __sm_stringTable[1631], _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11};
+    _sm_expr12 = Dictionary<Str, Str>();
+    _sm_expr13 = Dictionary<Str, Str>();
+    _sm_expr1 = ns11_IlBody{__sm_stringTable[1631], 0, __sm_stringTable[1631], __sm_stringTable[1631], _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr11, _sm_expr12, _sm_expr13};
     *_sm_out = _sm_expr1;
     return;
 }
@@ -71086,9 +71106,10 @@ Int ns11_nameOf(ns11_IlExtractor* self, ns3_AstXmlNode* e) {
     Int _sm_expr4, _sm_slot_2, _sm_expr7, slot, fresh;
     ns3_AstXmlNode captureNode, typeNode;
     ns3_AstXmlNode* capturedType, * _sm_base18;
-    List<Int> _sm_base10, _sm_base22;
+    List<Int> _sm_base10, _sm_base25;
     Span<Char> _sm_expr10;
     Str* _sm_base13, * staticType;
+    Dictionary<Str, Str>* _sm_base19;
     name = *(ns2_xmlAttr(e, ns3_AstNodeAttributeKind::Name));
     _sm_base2 = simse_addressOf(self->fn);
     _sm_base1 = simse_addressOf(_sm_base2->captures);
@@ -71163,10 +71184,74 @@ Int ns11_nameOf(ns11_IlExtractor* self, ns3_AstXmlNode* e) {
     _sm_base18 = &typeNode;
     ns11_ilTypeText(&typeText, _sm_base18);
     L18:;
+    _sm_base19 = simse_addressOf(_sm_base2->statics);
+    _sm_expr2 = simse_dict_has((*_sm_base19), name);
+    if (_sm_expr2) goto L20;
+    ns11_noteValueName(self, &name);
+    L20:;
     fresh = ns11_freshSlot(self, &typeText, &typeNode);
-    ns11_ilOps2(&_sm_base22, fresh, ns11_poolIndex(self, &name));
-    ns11_emit(self, ns11_IlOpKind::GetStatic, &_sm_base22);
+    ns11_ilOps2(&_sm_base25, fresh, ns11_poolIndex(self, &name));
+    ns11_emit(self, ns11_IlOpKind::GetStatic, &_sm_base25);
     return fresh;
+}
+// src/linear/LinearFormStmt.kt
+void ns11_noteValueName(ns11_IlExtractor* self, Str* name) {
+    Bool _sm_expr1;
+    Dictionary<Str, Str>* _sm_base1, * _sm_base4, * _sm_base23;
+    ns11_IlBody* _sm_base2;
+    Str _sm_base3, _sm_base6, _sm_base12, _sm_base17, _sm_expr8, _sm_base21, _sm_base25, _sm_expr10;
+    ns17_SemFacts* _sm_expr4;
+    ns11_IlFunction* _sm_base7;
+    Str* pkg, * symbol;
+    Span<Char> _sm_expr7;
+    _sm_base2 = simse_addressOf(self->out);
+    _sm_base1 = simse_addressOf(_sm_base2->namePackages);
+    _sm_base3 = *(name);
+    _sm_expr1 = simse_dict_has((*_sm_base1), _sm_base3);
+    if (_sm_expr1) goto L1;
+    _sm_base4 = simse_addressOf(_sm_base2->nameSymbols);
+    _sm_base6 = *(name);
+    _sm_expr1 = simse_dict_has((*_sm_base4), _sm_base6);
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    return;
+    L2:;
+    _sm_base7 = simse_addressOf(self->fn);
+    _sm_expr4 = _sm_base7->facts;
+    _sm_expr1 = _sm_expr4 == nullptr;
+    if (_sm_expr1) goto L4;
+    goto L5;
+    L4:;
+    return;
+    L5:;
+    _sm_base12 = *(name);
+    pkg = simse_dict_getPtr((*(simse_addressOf(_sm_base7->facts->functionPackages))), _sm_base12);
+    _sm_expr1 = pkg != nullptr;
+    if (_sm_expr1) goto L8;
+    goto L7;
+    L8:;
+    _sm_expr7 = simse_spanOfStr(pkg);
+    _sm_expr1 = (!equals(simse_addressOf(_sm_expr7), __sm_stringTable[1631]));
+    if (_sm_expr1) goto L6;
+    goto L7;
+    L6:;
+    _sm_base17 = *(name);
+    _sm_expr8 = *pkg;
+    simse_dict_insert((*_sm_base1), _sm_base17, _sm_expr8);
+    return;
+    L7:;
+    _sm_base21 = *(name);
+    symbol = simse_dict_getPtr((*(simse_addressOf(_sm_base7->facts->nativeSymbols))), _sm_base21);
+    _sm_expr1 = symbol != nullptr;
+    if (_sm_expr1) goto L9;
+    goto L10;
+    L9:;
+    _sm_base23 = simse_addressOf(_sm_base2->nameSymbols);
+    _sm_base25 = *(name);
+    _sm_expr10 = *symbol;
+    simse_dict_insert((*_sm_base23), _sm_base25, _sm_expr10);
+    L10:;
 }
 // src/linear/LinearFormTask.kt
 void ns11_memberOf(Str* _sm_out, ns11_TskTask* self, Str* name) {
@@ -119063,7 +119148,7 @@ void ns17_semNewFacts(ns17_SemFacts* _sm_out) {
     List<ns17_SemFnFact> _sm_expr4;
     Dictionary<Str, List<Int>> _sm_expr5;
     Dictionary<Str, List<ns17_SemExtFact>> _sm_expr6;
-    Dictionary<Str, Str> _sm_expr8;
+    Dictionary<Str, Str> _sm_expr8, _sm_expr9;
     _sm_expr2 = Dictionary<Str, ns3_AstXmlNode>();
     _sm_expr3 = Dictionary<Str, Bool>();
     _sm_expr4 = List<ns17_SemFnFact>();
@@ -119071,7 +119156,8 @@ void ns17_semNewFacts(ns17_SemFacts* _sm_out) {
     _sm_expr6 = Dictionary<Str, List<ns17_SemExtFact>>();
     _sm_expr7 = Dictionary<Str, ns3_AstXmlNode>();
     _sm_expr8 = Dictionary<Str, Str>();
-    _sm_expr1 = ns17_SemFacts{_sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8};
+    _sm_expr9 = Dictionary<Str, Str>();
+    _sm_expr1 = ns17_SemFacts{_sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9};
     *_sm_out = _sm_expr1;
     return;
 }
