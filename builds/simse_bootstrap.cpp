@@ -27666,9 +27666,9 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     Int _sm_iw, scan, _sm_expr2, slot, at, def, consumedByDeclare, lvl, i, _sm_expr24, dst, end,
         lastJump, _sm_slot_2, s, lineLvl, _sm_def_2, u, label, labelAt, _sm_label_2, _sm_expr110, opIndexPA,
         _sm_expr126, extIndexPA, _sm_expr132, _sm_expr139, _sm_expr140, openS, closeS, t, _sm_expr208,
-        _sm_expr209, _sm_expr219, textIndex, _sm_expr231, _sm_expr237, _sm_expr238, _sm_expr239, _sm_expr254,
-        setAt, _sm_expr265, _sm_expr289, _sm_textIndex_2, _sm_expr300, dot, _sm_expr312, openV, closeV,
-        _sm_expr343, _sm_expr356, _sm_expr357;
+        _sm_expr209, _sm_expr219, textIndex, _sm_expr231, _sm_expr237, _sm_expr238, _sm_expr239, _sm_expr256,
+        setAt, _sm_expr266, _sm_expr290, _sm_textIndex_2, _sm_expr301, dot, _sm_expr313, openV, closeV,
+        _sm_expr344, _sm_expr357, _sm_expr358;
     Dictionary<Int, ns1_IlCrossing> blockEnd;
     List<Int> labelPos;
     Bool _sm_expr1, covered, _sm_expr117, spelledPA, declares, _sm_expr189, spanDirect;
@@ -27681,19 +27681,19 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     List<ns1_IlScope> scopes;
     Str* _sm_base9, * _sm_base12, * _sm_base22, * _sm_base28, * nameText, * _sm_base32, * _sm_base56,
         * _sm_base63, * _sm_base69, * _sm_base80, * _sm_base91, * _sm_base102, * _sm_base113, * _sm_base115,
-        * _sm_base129, * _sm_base144, * _sm_base158, * _sm_base172, * _sm_base190, * _sm_base222,
-        * _sm_base226, * _sm_base229, * _sm_base240, * _sm_base260, * _sm_base273, * _sm_base274,
-        * _sm_base277, * _sm_base280, * _sm_base281, * _sm_base284, * _sm_base287, * _sm_base293,
-        * _sm_base295, * _sm_base299, * _sm_base300, * _sm_base305;
+        * _sm_base129, * _sm_base144, * _sm_base158, * _sm_base172, * _sm_base190, * _sm_base224,
+        * _sm_base228, * _sm_base231, * _sm_base242, * _sm_base262, * _sm_base275, * _sm_base276,
+        * _sm_base279, * _sm_base282, * _sm_base283, * _sm_base286, * _sm_base289, * _sm_base295,
+        * _sm_base297, * _sm_base301, * _sm_base302, * _sm_base307;
     List<Int>* _sm_base15, * _sm_base17, * _sm_base66, * _sm_base82, * _sm_base135, * _sm_base177,
-        * _sm_base194, * _sm_base203, * _sm_base244, * _sm_base286;
+        * _sm_base194, * _sm_base203, * _sm_base246, * _sm_base288;
     ns1_IlCrossing* _sm_crossing_2;
     Span<ns1_IlScope> _sm_base20;
     ns1_IlScope scope, _sm_expr41;
     ns1_IlText _sm_expr49;
     ns3_AstXmlNode slotType, _sm_base48, _sm_base75, _sm_base97, _sm_base101, _sm_base109,
         _sm_slotType_2, aliasedType, _sm_base138, targetType, _sm_base184, _sm_base188, rawType, baseType,
-        _sm_targetType_2, _sm_base238, _sm_targetType_3, _sm_base258, _sm_base283;
+        _sm_expr257, _sm_base219, _sm_targetType_2, _sm_base240, _sm_targetType_3, _sm_base260, _sm_base285;
     List<Str>* shared, * _sm_base83;
     Str _sm_expr57, ilDeclTypeTextText, _sm_expr58, _sm_base34, _sm_expr69, _sm_expr71, _sm_base45,
         _sm_expr80, _sm_expr84, _sm_expr86, _sm_base58, _sm_expr93, target, _sm_expr109, test, jumpLine,
@@ -27702,14 +27702,14 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
         _sm_expr167, _sm_base125, _sm_base128, _sm_expr170, _sm_expr187, _sm_base142, _sm_expr188,
         _sm_base146, _sm_expr197, _sm_expr199, _sm_expr201, _sm_base160, _sm_expr204, _sm_base167,
         _sm_expr205, _sm_base174, _sm_base182, _sm_expr220, _sm_base210, _sm_base213, _sm_base217,
-        _sm_base223, _sm_expr276, _sm_base230, _sm_base234, _sm_expr297, staticText, _sm_base252,
-        _sm_base255, _sm_expr317, _sm_expr328, keyV, callTextV, _sm_base266, _sm_base268, headV, argsTextV,
-        retTextV, scratchV, _sm_expr340, _sm_base272, _sm_expr344, _sm_expr346, _sm_expr347, exprText7,
-        _sm_expr364, _sm_base297, _sm_expr365, _sm_expr372, _sm_expr374;
+        _sm_base225, _sm_expr277, _sm_base232, _sm_base236, _sm_expr298, staticText, _sm_base254,
+        _sm_base257, _sm_expr318, _sm_expr329, keyV, callTextV, _sm_base268, _sm_base270, headV, argsTextV,
+        retTextV, scratchV, _sm_expr341, _sm_base274, _sm_expr345, _sm_expr347, _sm_expr348, exprText7,
+        _sm_expr365, _sm_base299, _sm_expr366, _sm_expr373, _sm_expr375;
     Opt<Str> valueText, _sm_valueText_2;
     ns3_AstXmlNode* _sm_base47, * _sm_base74, * _sm_base96, * _sm_base100, * _sm_base108, * payload,
         * _sm_base137, * _sm_base139, * _sm_base151, * _sm_base187, * _sm_base189, * _sm_expr240,
-        * _sm_base237, * _sm_base239, * _sm_base257, * _sm_base259, * _sm_base282, * _sm_base290;
+        * _sm_base239, * _sm_base241, * _sm_base259, * _sm_base261, * _sm_base284, * _sm_base292;
     ns1_IlVal cond, recvPA, valuePA, lhsPA, rhsPA, foldPA, argVal, ptr, value, _sm_target_2,
         _sm_target_3, base, _sm_base_2, index, ptrMember, setValue, _sm_value_2, _sm_value_3, _sm_target_4,
         _sm_base_3, call, _sm_value_4;
@@ -27720,8 +27720,8 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     Dictionary<Str, Bool>* _sm_base95;
     List<Str> callPartsS, twinArgs, callPartsV;
     ns3_AstNodeCategory _sm_expr242;
-    ns11_IlMethod _sm_expr261;
-    ns1_IlVal* _sm_base253;
+    ns11_IlMethod _sm_expr262;
+    ns1_IlVal* _sm_base255;
     blockEnd = Dictionary<Int, ns1_IlCrossing>();
     ns1_ilLabelPositions(&labelPos, self, il);
     scan = 0;
@@ -28710,15 +28710,17 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L168;
     L167:;
     _sm_base213 = __sm_stringTable[1487];
-    _sm_expr254 = -2;
-    ns1_ilValOver(&ptrMember, self, ns1_IlValKind::Member, &_sm_base_2, &_sm_base213, _sm_expr254);
+    ns1_ilValOver(&ptrMember, self, ns1_IlValKind::Member, &_sm_base_2, &_sm_base213, -2);
     spanDirect = true;
     _sm_base217 = __sm_stringTable[1625];
-    ns1_ilValPair(&_sm_target_3, self, ns1_IlValKind::Index, &ptrMember, &index, &_sm_base217, _sm_expr254);
+    _sm_expr256 = -1;
+    ns1_ilValPair(&_sm_target_3, self, ns1_IlValKind::Index, &ptrMember, &index, &_sm_base217, _sm_expr256);
+    ns1_ilValType(&_sm_base219, self, il, frame, ptrMember);
+    ns17_semPointee(&_sm_expr257, &_sm_base219);
+    _sm_target_3.typed = _sm_expr257;
     _sm_target_3.line = 0;
     _sm_target_3.col = 0;
-    _sm_expr2 = -1;
-    _sm_target_3.a = _sm_expr2;
+    _sm_target_3.a = _sm_expr256;
     L168:;
     setAt = -1;
     if (spanDirect) goto L180;
@@ -28734,8 +28736,8 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L176;
     goto L177;
     L176:;
-    _sm_expr261 = (*(simse_addressOf(il->methods)))[setAt];
-    setAt = _sm_expr261.declAt;
+    _sm_expr262 = (*(simse_addressOf(il->methods)))[setAt];
+    setAt = _sm_expr262.declAt;
     goto L180;
     L177:;
     _sm_expr2 = -2;
@@ -28743,16 +28745,16 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L179;
     goto L180;
     L179:;
-    _sm_base223 = __sm_stringTable[1491];
-    _sm_base222 = &_sm_base223;
-    setAt = ns1_ilOperatorFn(self, _sm_base222, il, frame, _sm_base_2, 2);
+    _sm_base225 = __sm_stringTable[1491];
+    _sm_base224 = &_sm_base225;
+    setAt = ns1_ilOperatorFn(self, _sm_base224, il, frame, _sm_base_2, 2);
     L180:;
     _sm_expr1 = setAt >= 0;
     if (_sm_expr1) goto L181;
     goto L182;
     L181:;
-    _sm_expr265 = ns1_ilOpOperand(self, _sm_base203, 2);
-    ns1_ilOperandVal(&setValue, self, il, frame, _sm_expr265, 0);
+    _sm_expr266 = ns1_ilOpOperand(self, _sm_base203, 2);
+    ns1_ilOperandVal(&setValue, self, il, frame, _sm_expr266, 0);
     _sm_expr112 = _sm_base_2.kind;
     _sm_expr113 = ns1_IlValKind::Empty;
     _sm_expr1 = _sm_expr112 == _sm_expr113;
@@ -28772,20 +28774,20 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     return;
     L184:;
     ns1_ilOperatorIndexSetText(&ilDeclTypeTextText, self, setAt, il, frame, _sm_base_2, index, setValue);
-    _sm_base226 = &text;
-    _sm_expr276.resize(1 + ilDeclTypeTextText.size());
-    __sm_catP = simse_str_data(&_sm_expr276);
+    _sm_base228 = &text;
+    _sm_expr277.resize(1 + ilDeclTypeTextText.size());
+    __sm_catP = simse_str_data(&_sm_expr277);
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base226, lvl, _sm_expr276);
+    ns1_ilLine(self, _sm_base228, lvl, _sm_expr277);
     i = i + 1;
     goto L17;
     L182:;
     if (spanDirect) goto L188;
-    _sm_base230 = __sm_stringTable[1480];
-    _sm_base229 = &_sm_base230;
-    _sm_expr2 = ns1_ilOperatorFn(self, _sm_base229, il, frame, _sm_base_2, 1);
+    _sm_base232 = __sm_stringTable[1480];
+    _sm_base231 = &_sm_base232;
+    _sm_expr2 = ns1_ilOperatorFn(self, _sm_base231, il, frame, _sm_base_2, 1);
     _sm_expr1 = _sm_expr2 >= 0;
     if (_sm_expr1) goto L187;
     goto L188;
@@ -28807,15 +28809,15 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L190;
     goto L191;
     L190:;
-    _sm_base234 = __sm_stringTable[1625];
-    ns1_ilValPair(&_sm_target_3, self, ns1_IlValKind::Index, &_sm_base_2, &index, &_sm_base234, -2);
+    _sm_base236 = __sm_stringTable[1625];
+    ns1_ilValPair(&_sm_target_3, self, ns1_IlValKind::Index, &_sm_base_2, &index, &_sm_base236, -2);
     _sm_target_3.line = 0;
     _sm_target_3.col = 0;
     _sm_expr2 = -1;
     _sm_target_3.a = _sm_expr2;
     L191:;
-    _sm_expr289 = ns1_ilOpOperand(self, simse_addressOf(_sm_op_2->operands), 2);
-    ns1_ilOperandVal(&_sm_value_2, self, il, frame, _sm_expr289, 0);
+    _sm_expr290 = ns1_ilOpOperand(self, simse_addressOf(_sm_op_2->operands), 2);
+    ns1_ilOperandVal(&_sm_value_2, self, il, frame, _sm_expr290, 0);
     _sm_expr112 = _sm_target_3.kind;
     _sm_expr113 = ns1_IlValKind::Empty;
     _sm_expr1 = _sm_expr112 == _sm_expr113;
@@ -28831,14 +28833,14 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     return;
     L195:;
     ns1_ilValType(&_sm_targetType_2, self, il, frame, _sm_target_3);
-    ns2_xmlEmptyNode(&_sm_base238);
-    _sm_base237 = &_sm_base238;
-    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, _sm_target_3, 0, _sm_base237);
-    _sm_base239 = &_sm_targetType_2;
-    ns1_ilValText(&valueTextPA, self, il, frame, _sm_value_2, 0, _sm_base239);
-    _sm_base240 = &text;
-    _sm_expr297.resize(4 + ilDeclTypeTextText.size() + valueTextPA.size());
-    __sm_catP = simse_str_data(&_sm_expr297);
+    ns2_xmlEmptyNode(&_sm_base240);
+    _sm_base239 = &_sm_base240;
+    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, _sm_target_3, 0, _sm_base239);
+    _sm_base241 = &_sm_targetType_2;
+    ns1_ilValText(&valueTextPA, self, il, frame, _sm_value_2, 0, _sm_base241);
+    _sm_base242 = &text;
+    _sm_expr298.resize(4 + ilDeclTypeTextText.size() + valueTextPA.size());
+    __sm_catP = simse_str_data(&_sm_expr298);
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     std::memcpy(__sm_catP, " = ", 3);
@@ -28846,7 +28848,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, valueTextPA.data(), valueTextPA.size());
     __sm_catP = __sm_catP + valueTextPA.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base240, lvl, _sm_expr297);
+    ns1_ilLine(self, _sm_base242, lvl, _sm_expr298);
     i = i + 1;
     goto L17;
     L156:;
@@ -28855,10 +28857,10 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L197;
     goto L198;
     L197:;
-    _sm_base244 = simse_addressOf(_sm_op_2->operands);
-    _sm_textIndex_2 = ns1_ilOpOperand(self, _sm_base244, 0);
-    _sm_expr300 = ns1_ilOpOperand(self, _sm_base244, 1);
-    ns1_ilOperandVal(&_sm_value_3, self, il, frame, _sm_expr300, 0);
+    _sm_base246 = simse_addressOf(_sm_op_2->operands);
+    _sm_textIndex_2 = ns1_ilOpOperand(self, _sm_base246, 0);
+    _sm_expr301 = ns1_ilOpOperand(self, _sm_base246, 1);
+    ns1_ilOperandVal(&_sm_value_3, self, il, frame, _sm_expr301, 0);
     _sm_expr1 = _sm_textIndex_2 < 0;
     if (_sm_expr1) goto L199;
     _sm_expr2 = simse_lenOf((*(simse_addressOf(il->pool))));
@@ -28881,24 +28883,24 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L203;
     goto L204;
     L203:;
-    _sm_base252 = substr(simse_addressOf(staticText), 0, dot);
-    ns1_ilValLeaf(&_sm_base_3, self, ns1_IlValKind::Name, &_sm_base252, 0);
-    _sm_base253 = &_sm_base_3;
-    _sm_expr312 = dot + 1;
+    _sm_base254 = substr(simse_addressOf(staticText), 0, dot);
+    ns1_ilValLeaf(&_sm_base_3, self, ns1_IlValKind::Name, &_sm_base254, 0);
+    _sm_base255 = &_sm_base_3;
+    _sm_expr313 = dot + 1;
     _sm_expr24 = simse_lenOf(staticText);
     _sm_expr2 = _sm_expr24 - dot;
-    _sm_base255 = substr(simse_addressOf(staticText), _sm_expr312, _sm_expr2 - 1);
-    ns1_ilValOver(&_sm_target_4, self, ns1_IlValKind::Member, _sm_base253, &_sm_base255, -2);
+    _sm_base257 = substr(simse_addressOf(staticText), _sm_expr313, _sm_expr2 - 1);
+    ns1_ilValOver(&_sm_target_4, self, ns1_IlValKind::Member, _sm_base255, &_sm_base257, -2);
     L204:;
     _sm_targetType_3 = ns1_staticType(self, &staticText);
-    ns2_xmlEmptyNode(&_sm_base258);
-    _sm_base257 = &_sm_base258;
-    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, _sm_target_4, 0, _sm_base257);
-    _sm_base259 = &_sm_targetType_3;
-    ns1_ilValText(&valueTextPA, self, il, frame, _sm_value_3, 0, _sm_base259);
-    _sm_base260 = &text;
-    _sm_expr317.resize(4 + ilDeclTypeTextText.size() + valueTextPA.size());
-    __sm_catP = simse_str_data(&_sm_expr317);
+    ns2_xmlEmptyNode(&_sm_base260);
+    _sm_base259 = &_sm_base260;
+    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, _sm_target_4, 0, _sm_base259);
+    _sm_base261 = &_sm_targetType_3;
+    ns1_ilValText(&valueTextPA, self, il, frame, _sm_value_3, 0, _sm_base261);
+    _sm_base262 = &text;
+    _sm_expr318.resize(4 + ilDeclTypeTextText.size() + valueTextPA.size());
+    __sm_catP = simse_str_data(&_sm_expr318);
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     std::memcpy(__sm_catP, " = ", 3);
@@ -28906,7 +28908,7 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, valueTextPA.data(), valueTextPA.size());
     __sm_catP = __sm_catP + valueTextPA.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base260, lvl, _sm_expr317);
+    ns1_ilLine(self, _sm_base262, lvl, _sm_expr318);
     i = i + 1;
     goto L17;
     L198:;
@@ -28934,12 +28936,12 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     return;
     L211:;
     ilDeclTypeTextText = self->ilWhy;
-    _sm_expr328.resize(15 + ilDeclTypeTextText.size());
-    __sm_catP = simse_str_data(&_sm_expr328);
+    _sm_expr329.resize(15 + ilDeclTypeTextText.size());
+    __sm_catP = simse_str_data(&_sm_expr329);
     std::memcpy(__sm_catP, "cannot express ", 15);
     __sm_catP = __sm_catP + 15;
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr328};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr329};
     *_sm_out = _sm_expr49;
     return;
     L209:;
@@ -28955,10 +28957,10 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     goto L217;
     L214:;
     ns1_ilSretCallText(&callTextV, self, il, frame, i);
-    _sm_base266 = __sm_stringTable[1588];
-    openV = find(simse_addressOf(callTextV), &_sm_base266);
-    _sm_base268 = __sm_stringTable[1589];
-    closeV = lastIndexOf(simse_addressOf(callTextV), &_sm_base268);
+    _sm_base268 = __sm_stringTable[1588];
+    openV = find(simse_addressOf(callTextV), &_sm_base268);
+    _sm_base270 = __sm_stringTable[1589];
+    closeV = lastIndexOf(simse_addressOf(callTextV), &_sm_base270);
     _sm_expr1 = openV >= 0;
     if (_sm_expr1) goto L218;
     goto L217;
@@ -28978,12 +28980,12 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     __sm_catP = __sm_catP + 8;
     strAddInt(__sm_catP, i, __sm_catC0);
     callPartsV = List<Str>();
-    _sm_expr340.resize(1 + scratchV.size());
-    __sm_catP = simse_str_data(&_sm_expr340);
+    _sm_expr341.resize(1 + scratchV.size());
+    __sm_catP = simse_str_data(&_sm_expr341);
     *__sm_catP = (char) ('&');
     __sm_catP = __sm_catP + 1;
     std::memcpy(__sm_catP, scratchV.data(), scratchV.size());
-    simse_list_append(callPartsV, _sm_expr340);
+    simse_list_append(callPartsV, _sm_expr341);
     _sm_expr24 = simse_lenOf(argsTextV);
     _sm_expr1 = _sm_expr24 > 0;
     if (_sm_expr1) goto L219;
@@ -28991,14 +28993,14 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     L219:;
     simse_list_append(callPartsV, argsTextV);
     L220:;
-    _sm_base272 = __sm_stringTable[1520];
-    ns2_joinStrs(&ilDeclTypeTextText, &callPartsV, &_sm_base272);
-    _sm_base273 = &text;
-    ns1_ilLine(self, _sm_base273, lvl, __sm_stringTable[1622]);
-    _sm_base274 = &text;
-    _sm_expr343 = lvl + 1;
-    _sm_expr344.resize(2 + retTextV.size() + scratchV.size());
-    __sm_catP = simse_str_data(&_sm_expr344);
+    _sm_base274 = __sm_stringTable[1520];
+    ns2_joinStrs(&ilDeclTypeTextText, &callPartsV, &_sm_base274);
+    _sm_base275 = &text;
+    ns1_ilLine(self, _sm_base275, lvl, __sm_stringTable[1622]);
+    _sm_base276 = &text;
+    _sm_expr344 = lvl + 1;
+    _sm_expr345.resize(2 + retTextV.size() + scratchV.size());
+    __sm_catP = simse_str_data(&_sm_expr345);
     std::memcpy(__sm_catP, retTextV.data(), retTextV.size());
     __sm_catP = __sm_catP + retTextV.size();
     *__sm_catP = (char) (' ');
@@ -29006,10 +29008,10 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, scratchV.data(), scratchV.size());
     __sm_catP = __sm_catP + scratchV.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base274, _sm_expr343, _sm_expr344);
-    _sm_base277 = &text;
-    _sm_expr346.resize(3 + headV.size() + ilDeclTypeTextText.size());
-    __sm_catP = simse_str_data(&_sm_expr346);
+    ns1_ilLine(self, _sm_base276, _sm_expr344, _sm_expr345);
+    _sm_base279 = &text;
+    _sm_expr347.resize(3 + headV.size() + ilDeclTypeTextText.size());
+    __sm_catP = simse_str_data(&_sm_expr347);
     std::memcpy(__sm_catP, headV.data(), headV.size());
     __sm_catP = __sm_catP + headV.size();
     *__sm_catP = (char) ('(');
@@ -29017,22 +29019,22 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     std::memcpy(__sm_catP, ");", 2);
-    ns1_ilLine(self, _sm_base277, _sm_expr343, _sm_expr346);
-    _sm_base280 = &text;
-    ns1_ilLine(self, _sm_base280, lvl, __sm_stringTable[1624]);
+    ns1_ilLine(self, _sm_base279, _sm_expr344, _sm_expr347);
+    _sm_base282 = &text;
+    ns1_ilLine(self, _sm_base282, lvl, __sm_stringTable[1624]);
     i = i + 1;
     goto L17;
     L217:;
-    _sm_base281 = &text;
-    ns2_xmlEmptyNode(&_sm_base283);
-    _sm_base282 = &_sm_base283;
-    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, call, 0, _sm_base282);
-    _sm_expr347.resize(1 + ilDeclTypeTextText.size());
-    __sm_catP = simse_str_data(&_sm_expr347);
+    _sm_base283 = &text;
+    ns2_xmlEmptyNode(&_sm_base285);
+    _sm_base284 = &_sm_base285;
+    ns1_ilValText(&ilDeclTypeTextText, self, il, frame, call, 0, _sm_base284);
+    _sm_expr348.resize(1 + ilDeclTypeTextText.size());
+    __sm_catP = simse_str_data(&_sm_expr348);
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base281, lvl, _sm_expr347);
+    ns1_ilLine(self, _sm_base283, lvl, _sm_expr348);
     i = i + 1;
     goto L17;
     L206:;
@@ -29049,24 +29051,24 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L224;
     goto L225;
     L224:;
-    _sm_base284 = &text;
-    ns1_ilLine(self, _sm_base284, lvl, __sm_stringTable[1140]);
+    _sm_base286 = &text;
+    ns1_ilLine(self, _sm_base286, lvl, __sm_stringTable[1140]);
     i = i + 1;
     goto L17;
     L225:;
-    _sm_base286 = simse_addressOf(_sm_op_2->operands);
-    _sm_expr356 = ns1_ilOpOperand(self, _sm_base286, 0);
-    _sm_expr1 = ns1_ilTwinAliased(self, il, frame, _sm_expr356);
+    _sm_base288 = simse_addressOf(_sm_op_2->operands);
+    _sm_expr357 = ns1_ilOpOperand(self, _sm_base288, 0);
+    _sm_expr1 = ns1_ilTwinAliased(self, il, frame, _sm_expr357);
     if (_sm_expr1) goto L226;
     goto L227;
     L226:;
-    _sm_base287 = &text;
-    ns1_ilLine(self, _sm_base287, lvl, __sm_stringTable[1140]);
+    _sm_base289 = &text;
+    ns1_ilLine(self, _sm_base289, lvl, __sm_stringTable[1140]);
     i = i + 1;
     goto L17;
     L227:;
-    _sm_expr357 = ns1_ilOpOperand(self, _sm_base286, 0);
-    ns1_ilOperandVal(&_sm_value_4, self, il, frame, _sm_expr357, 0);
+    _sm_expr358 = ns1_ilOpOperand(self, _sm_base288, 0);
+    ns1_ilOperandVal(&_sm_value_4, self, il, frame, _sm_expr358, 0);
     _sm_expr112 = _sm_value_4.kind;
     _sm_expr113 = ns1_IlValKind::Empty;
     _sm_expr1 = _sm_expr112 == _sm_expr113;
@@ -29077,42 +29079,42 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     *_sm_out = _sm_expr49;
     return;
     L229:;
-    _sm_base290 = simse_addressOf(self->curReturnType);
-    ns1_ilValText(&exprText7, self, il, frame, _sm_value_4, 0, _sm_base290);
-    _sm_base293 = simse_addressOf(self->curSretOut);
-    _sm_expr125 = simse_spanOfStr(_sm_base293);
+    _sm_base292 = simse_addressOf(self->curReturnType);
+    ns1_ilValText(&exprText7, self, il, frame, _sm_value_4, 0, _sm_base292);
+    _sm_base295 = simse_addressOf(self->curSretOut);
+    _sm_expr125 = simse_spanOfStr(_sm_base295);
     _sm_expr1 = (!equals(simse_addressOf(_sm_expr125), __sm_stringTable[1625]));
     if (_sm_expr1) goto L230;
     goto L231;
     L230:;
-    nameText = _sm_base293;
-    _sm_base295 = &text;
-    _sm_base297 = *(nameText);
-    _sm_expr364.resize(5 + _sm_base297.size() + exprText7.size());
-    __sm_catP = simse_str_data(&_sm_expr364);
+    nameText = _sm_base295;
+    _sm_base297 = &text;
+    _sm_base299 = *(nameText);
+    _sm_expr365.resize(5 + _sm_base299.size() + exprText7.size());
+    __sm_catP = simse_str_data(&_sm_expr365);
     *__sm_catP = (char) ('*');
     __sm_catP = __sm_catP + 1;
-    std::memcpy(__sm_catP, _sm_base297.data(), _sm_base297.size());
-    __sm_catP = __sm_catP + _sm_base297.size();
+    std::memcpy(__sm_catP, _sm_base299.data(), _sm_base299.size());
+    __sm_catP = __sm_catP + _sm_base299.size();
     std::memcpy(__sm_catP, " = ", 3);
     __sm_catP = __sm_catP + 3;
     std::memcpy(__sm_catP, exprText7.data(), exprText7.size());
     __sm_catP = __sm_catP + exprText7.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base295, lvl, _sm_expr364);
-    _sm_base299 = &text;
-    ns1_ilLine(self, _sm_base299, lvl, __sm_stringTable[1140]);
+    ns1_ilLine(self, _sm_base297, lvl, _sm_expr365);
+    _sm_base301 = &text;
+    ns1_ilLine(self, _sm_base301, lvl, __sm_stringTable[1140]);
     goto L232;
     L231:;
-    _sm_base300 = &text;
-    _sm_expr365.resize(8 + exprText7.size());
-    __sm_catP = simse_str_data(&_sm_expr365);
+    _sm_base302 = &text;
+    _sm_expr366.resize(8 + exprText7.size());
+    __sm_catP = simse_str_data(&_sm_expr366);
     std::memcpy(__sm_catP, "return ", 7);
     __sm_catP = __sm_catP + 7;
     std::memcpy(__sm_catP, exprText7.data(), exprText7.size());
     __sm_catP = __sm_catP + exprText7.size();
     *__sm_catP = (char) (';');
-    ns1_ilLine(self, _sm_base300, lvl, _sm_expr365);
+    ns1_ilLine(self, _sm_base302, lvl, _sm_expr366);
     L232:;
     i = i + 1;
     goto L17;
@@ -29131,20 +29133,20 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     if (_sm_expr1) goto L235;
     goto L236;
     L235:;
-    ns1_ilUnsupportedFailure(&_sm_expr372, self, il, i);
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr372};
+    ns1_ilUnsupportedFailure(&_sm_expr373, self, il, i);
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr373};
     *_sm_out = _sm_expr49;
     return;
     L236:;
     ns11_ilOpKindText(&ilDeclTypeTextText, kind);
-    _sm_expr374.resize(18 + ilDeclTypeTextText.size());
-    __sm_catP = simse_str_data(&_sm_expr374);
+    _sm_expr375.resize(18 + ilDeclTypeTextText.size());
+    __sm_catP = simse_str_data(&_sm_expr375);
     std::memcpy(__sm_catP, "the instruction '", 17);
     __sm_catP = __sm_catP + 17;
     std::memcpy(__sm_catP, ilDeclTypeTextText.data(), ilDeclTypeTextText.size());
     __sm_catP = __sm_catP + ilDeclTypeTextText.size();
     *__sm_catP = (char) ('\'');
-    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr374};
+    _sm_expr49 = ns1_IlText{false, __sm_stringTable[1625], _sm_expr375};
     *_sm_out = _sm_expr49;
     return;
     L18:;
@@ -29154,8 +29156,8 @@ void ns1_ilEmitOps(ns1_IlText* _sm_out, ns1_Emitter* self, ns11_IlBody* il, ns1_
     _sm_expr2 = simse_lenOf(scopes);
     simse_list_removeAt(scopes, _sm_expr2 - 1);
     lvl = lvl - 1;
-    _sm_base305 = &text;
-    ns1_ilLine(self, _sm_base305, lvl, __sm_stringTable[1624]);
+    _sm_base307 = &text;
+    ns1_ilLine(self, _sm_base307, lvl, __sm_stringTable[1624]);
     goto L18;
     L238:;
     _sm_expr49 = ns1_IlText{true, text, __sm_stringTable[1625]};
@@ -111532,7 +111534,7 @@ Bool ns17_semaSameType(ns3_AstXmlNode* a, ns3_AstXmlNode* b) {
 void ns17_exprType(ns3_AstXmlNode* _sm_out, ns17_Analyzer* self, ns3_AstXmlNode* expr) {
     ns3_AstNodeCategory kind, _sm_expr2;
     Bool _sm_expr1;
-    ns3_AstXmlNode _sm_expr15;
+    ns3_AstXmlNode _sm_expr17;
     ns2_xmlKind(&kind, expr);
     _sm_expr2 = ns3_AstNodeCategory::ExprName;
     _sm_expr1 = kind == _sm_expr2;
@@ -111555,14 +111557,17 @@ void ns17_exprType(ns3_AstXmlNode* _sm_out, ns17_Analyzer* self, ns3_AstXmlNode*
     _sm_expr2 = ns3_AstNodeCategory::ExprCall;
     _sm_expr1 = kind == _sm_expr2;
     if (_sm_expr1) goto L1;
+    _sm_expr2 = ns3_AstNodeCategory::ExprIndex;
+    _sm_expr1 = kind == _sm_expr2;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    ns17_oracleType(&_sm_expr15, self, expr);
-    *_sm_out = _sm_expr15;
+    ns17_oracleType(&_sm_expr17, self, expr);
+    *_sm_out = _sm_expr17;
     return;
     L2:;
-    ns2_xmlEmptyNode(&_sm_expr15);
-    *_sm_out = _sm_expr15;
+    ns2_xmlEmptyNode(&_sm_expr17);
+    *_sm_out = _sm_expr17;
     return;
 }
 // src/sema/SemaCall.kt
