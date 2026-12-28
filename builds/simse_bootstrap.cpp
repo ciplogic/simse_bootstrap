@@ -2103,9 +2103,6 @@ template <class K, class V>
 V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
-template <class K, class V>
 Bool simse_dict_has(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 template <class K, class V>
@@ -2145,13 +2142,16 @@ Int simse_lenOf(const SmallVector<T, N>& self);
 
 Char simse_str_charAt(const Str& self, Int index);
 
-Opt<Float64> simse_str_toFloat(const Str& self);
+Bool simse_str_tryToFloat(const Str& self, Float64* out);
 
 void simse_str_initByValue(Str& self, const Str& value);
 
 template <class T>
 Str simse_num_toString(const T& self);
 Str simse_bool_toString(Bool self);
+
+template <class K, class V>
+Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 void* __sm_native_internetOpen(const Str& agent, const Int32& accessType, Int8* proxy, Int8* proxyBypass, const Int32& flags);
 void* __sm_native_internetOpenUrl(void* session, const Str& url, Int8* headers, const Int32& headersLength, const Int32& flags, void* context);
@@ -2677,6 +2677,7 @@ List<Str> split(Str* self, Char separator);
 Str toUpper(Str* self);
 Bool isEmpty(Str* self);
 Opt<Int> toInt(Str* self);
+Opt<Float64> toFloat(Str* self);
 Bool isDigit(Char* self);
 Bool isAlpha(Char* self);
 Bool isAlphaOrDigit(Char* self);
@@ -6627,6 +6628,19 @@ Opt<Int> toInt(Str* self) {
     _sm_expr2 = simse_optSome<Int>(big);
     return _sm_expr2;
 }
+Opt<Float64> toFloat(Str* self) {
+    Float64 value;
+    Opt<Float64> _sm_expr2;
+    value = 0;
+    if (simse_str_tryToFloat((*self), &value)) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr2 = simse_optSome<Float64>(value);
+    return _sm_expr2;
+    L2:;
+    _sm_expr2 = simse_optNone<Float64>();
+    return _sm_expr2;
+}
 Bool isDigit(Char* self) {
     Bool _sm_expr1, _sm_expr2;
     _sm_expr2 = ((*self)) >= '0';
@@ -9933,7 +9947,7 @@ void ns9_parseNumber(Res<ns9_JsonNode>* _sm_out, ns9_JsonReader* self) {
     L12:;
     _sm_expr2 = self->at;
     token = substr(_sm_base1, start, _sm_expr2 - start);
-    value = simse_str_toFloat(token);
+    value = toFloat(simse_addressOf(token));
     _sm_expr1 = simse_optHasValue(simse_addressOf(value));
     if (_sm_expr1) goto L14;
     _sm_base9.resize(13 + token.size());
@@ -19575,15 +19589,16 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     Int _sm_iw;
     Bool wrapCall, walking, counting, _sm_expr1, _sm_expr2, stepCall, _sm_expr70, templateCall,
         _sm_expr72, dropped, _sm_expr73;
-    Str wrapName, baseName, memberName, declName, op, binaryName, name, _sm_expr82, symbol, argName;
+    Str wrapName, baseName, memberName, declName, op, binaryName, name, _sm_expr82, symbol, _sm_base33,
+        _sm_base36, _sm_base44, argName;
     Span<Char> _sm_expr6;
     ns3_AstNodeCategory _sm_expr9, _sm_expr10;
     ns3_AstNodeKind _sm_expr17, _sm_expr18;
-    ns3_AstXmlNode memberType, declType, recv, child;
-    ns3_AstXmlNode* init, * lhs, * rhs, * callee, * _sm_recv_2, * arg;
+    ns3_AstXmlNode memberType, declType, recv, recvType, child;
+    ns3_AstXmlNode* init, * lhs, * rhs, * callee, * _sm_recv_2, * localType, * arg;
     Opt<Str> named;
-    Str* _sm_expr90;
-    Span<ns3_AstXmlNode> _sm_base34, _sm_base38;
+    Str* _sm_expr91, * _sm_expr96;
+    Span<ns3_AstXmlNode> _sm_base48, _sm_base52;
     Span_iterValues_yieldable<ns3_AstXmlNode> _sm_for34;
     wrapCall = false;
     walking = ns11_ilForWalk();
@@ -19746,7 +19761,7 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     _sm_expr10 = ns3_AstNodeCategory::ExprCall;
     _sm_expr2 = _sm_expr9 == _sm_expr10;
     if (_sm_expr2) goto L48;
-    goto L75;
+    goto L84;
     L48:;
     callee = ns2_xmlChildPtr(node, ns3_AstNodeKind::Callee);
     name = *(ns2_xmlAttr(callee, ns3_AstNodeAttributeKind::Name));
@@ -19806,65 +19821,91 @@ void ns1_collectNames(ns1_Emitter* self, ns3_AstXmlNode* node, Dictionary<Str, B
     _sm_expr82 = simse_optValue(simse_addressOf(named));
     simse_dict_insert((*names), _sm_expr82, true);
     L65:;
-    if (dropped) goto L73;
+    if (dropped) goto L82;
     ns2_xmlKind(&_sm_expr9, callee);
     _sm_expr10 = ns3_AstNodeCategory::ExprMember;
     _sm_expr2 = _sm_expr9 == _sm_expr10;
     if (_sm_expr2) goto L67;
-    goto L73;
+    goto L82;
     L67:;
     _sm_recv_2 = ns2_xmlChildPtr(callee, ns3_AstNodeKind::Receiver);
+    _sm_expr2 = ns2_xmlIsEmpty(_sm_recv_2);
+    if (_sm_expr2) goto L82;
+    symbol = __sm_stringTable[1629];
     ns2_xmlKind(&_sm_expr9, _sm_recv_2);
     _sm_expr10 = ns3_AstNodeCategory::ExprName;
     _sm_expr2 = _sm_expr9 == _sm_expr10;
-    if (_sm_expr2) goto L70;
-    goto L73;
-    L70:;
-    _sm_expr90 = ns2_xmlAttr(_sm_recv_2, ns3_AstNodeAttributeKind::Name);
-    ns1_staticCallSymbol(&symbol, self, _sm_expr90, &name);
-    _sm_expr6 = simse_spanOfStr(&symbol);
-    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1629]));
     if (_sm_expr2) goto L72;
     goto L73;
     L72:;
-    simse_dict_insert((*names), symbol, true);
-    L73:;
-    _sm_base34 = simse_spanOf(simse_addressOf(node->Children));
-    _sm_iw = -1;
+    _sm_expr91 = ns2_xmlAttr(_sm_recv_2, ns3_AstNodeAttributeKind::Name);
+    _sm_base33 = *(_sm_expr91);
+    localType = simse_dict_getPtr((*(simse_addressOf(self->reachLocalTypes))), _sm_base33);
+    _sm_expr2 = localType != nullptr;
+    if (_sm_expr2) goto L74;
+    goto L75;
     L74:;
+    ns1_outerTypeName(&_sm_base36, self, localType);
+    ns1_staticCallSymbol(&symbol, self, &_sm_base36, &name);
+    L75:;
+    _sm_expr6 = simse_spanOfStr(&symbol);
+    _sm_expr2 = equals(simse_addressOf(_sm_expr6), __sm_stringTable[1629]);
+    if (_sm_expr2) goto L76;
+    goto L80;
+    L76:;
+    _sm_expr96 = ns2_xmlAttr(_sm_recv_2, ns3_AstNodeAttributeKind::Name);
+    ns1_staticCallSymbol(&symbol, self, _sm_expr96, &name);
+    goto L80;
+    L73:;
+    ns1_cgOracleTypeIn(&recvType, self, _sm_recv_2, simse_addressOf(self->reachLocalTypes));
+    _sm_expr2 = ns2_xmlIsEmpty(&recvType);
+    if (_sm_expr2) goto L80;
+    ns1_outerTypeName(&_sm_base44, self, &recvType);
+    ns1_staticCallSymbol(&symbol, self, &_sm_base44, &name);
+    L80:;
+    _sm_expr6 = simse_spanOfStr(&symbol);
+    _sm_expr2 = (!equals(simse_addressOf(_sm_expr6), __sm_stringTable[1629]));
+    if (_sm_expr2) goto L81;
+    goto L82;
+    L81:;
+    simse_dict_insert((*names), symbol, true);
+    L82:;
+    _sm_base48 = simse_spanOf(simse_addressOf(node->Children));
+    _sm_iw = -1;
+    L83:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr2 = _sm_iw < _sm_base34.len;
-    if (!(_sm_expr2)) goto L75;
-    arg = atPtr(simse_addressOf(_sm_base34), _sm_iw);
+    _sm_expr2 = _sm_iw < _sm_base48.len;
+    if (!(_sm_expr2)) goto L84;
+    arg = atPtr(simse_addressOf(_sm_base48), _sm_iw);
     _sm_expr17 = arg->name;
     _sm_expr18 = ns3_AstNodeKind::Arg;
     _sm_expr2 = _sm_expr17 == _sm_expr18;
-    if (_sm_expr2) goto L78;
-    goto L74;
-    L78:;
+    if (_sm_expr2) goto L87;
+    goto L83;
+    L87:;
     ns2_xmlKind(&_sm_expr9, arg);
     _sm_expr10 = ns3_AstNodeCategory::ExprName;
     _sm_expr2 = _sm_expr9 == _sm_expr10;
-    if (_sm_expr2) goto L76;
-    goto L74;
-    L76:;
+    if (_sm_expr2) goto L85;
+    goto L83;
+    L85:;
     argName = *(ns2_xmlAttr(arg, ns3_AstNodeAttributeKind::Name));
     simse_dict_insert((*names), argName, true);
-    if (counting) goto L79;
-    goto L74;
-    L79:;
+    if (counting) goto L88;
+    goto L83;
+    L88:;
     ns11_ilCountBump(simse_addressOf(self->forOtherCalls), argName);
-    goto L74;
-    L75:;
+    goto L83;
+    L84:;
     ns1_collectTypeNames(self, node);
-    _sm_base38 = simse_spanOf(simse_addressOf(node->Children));
-    _sm_for34 = iterValues(simse_addressOf(_sm_base38));
-    L81:;
+    _sm_base52 = simse_spanOf(simse_addressOf(node->Children));
+    _sm_for34 = iterValues(simse_addressOf(_sm_base52));
+    L90:;
     _sm_expr2 = tryAdvance(&_sm_for34, &child);
-    if (!(_sm_expr2)) goto L82;
+    if (!(_sm_expr2)) goto L91;
     ns1_collectNames(self, &child, names);
-    goto L81;
-    L82:;
+    goto L90;
+    L91:;
 }
 // src/codegen/CgEmitType.kt
 void ns1_collectResourceLiterals(ns1_Emitter* self) {
@@ -20292,26 +20333,26 @@ void ns1_collectInitByValueTypes(ns1_Emitter* self) {
 }
 // src/codegen/CgEmitType.kt
 void ns1_collectProgramNames(ns1_Emitter* self) {
-    Int _sm_iw_1, _sm_iw, _sm_expr8, namesBefore, typesBefore, bodyAt, at;
+    Int _sm_iw_1, _sm_iw, _sm_expr8, namesBefore, typesBefore, sectionsBefore, bodyAt, at;
     Dictionary<Str, Int> _sm_expr1, _sm_expr2;
     Dictionary<Str, Bool> _sm_expr3, reachedSections;
     Span_iter_yieldable<ns1_CgInput> _sm_for43;
     Span<ns1_CgInput> _sm_base2;
     ns1_CgInput* input;
-    Bool _sm_expr4, changed, reachedName;
-    Dictionary<Str, Bool>* _sm_base10, * _sm_base13, * _sm_base14, * _sm_base48, * _sm_base59;
+    Bool _sm_expr4, changed, reachedName, bySection;
+    Dictionary<Str, Bool>* _sm_base10, * _sm_base13, * _sm_base14, * _sm_base60;
     Dictionary<Int, Bool> countedBodies;
-    Span<ns1_CgFn> _sm_base26, _sm_base37, _sm_base50;
+    Span<ns1_CgFn> _sm_base26, _sm_base37, _sm_base51;
     ns1_CgFn* fn, * _sm_fn_2, * _sm_fn_3;
     Str* _sm_expr16;
-    Str _sm_base31, receiverName, _sm_expr21, _sm_base42, genArgs, section, symbol, _sm_expr32,
-        _sm_base58, _sm_expr44, _sm_expr47, _sm_base65, _sm_section_2;
+    Str _sm_base31, receiverName, _sm_expr21, _sm_base42, genArgs, section, symbol, _sm_expr35,
+        _sm_base59, _sm_expr45, _sm_expr48, _sm_base66, _sm_section_2, _sm_base72, _sm_section_3;
     Span<Char> _sm_expr19;
-    ns3_AstXmlNode* _sm_base41, * _sm_base57, * _sm_expr55, * param, * _sm_expr59;
+    ns3_AstXmlNode* _sm_base41, * _sm_base58, * _sm_expr64, * param, * _sm_expr68;
     Span_iter_yieldable<ns1_CgFn> _sm_for47;
     List<ns3_AstXmlNode> params;
     Span_iter_yieldable<ns3_AstXmlNode> _sm_for46;
-    Span<ns3_AstXmlNode> _sm_base75;
+    Span<ns3_AstXmlNode> _sm_base82;
     if (ns1_cgReachRecounting) goto L2;
     _sm_expr1 = Dictionary<Str, Int>();
     self->forTemplateCalls = _sm_expr1;
@@ -20358,6 +20399,7 @@ void ns1_collectProgramNames(ns1_Emitter* self) {
     namesBefore = simse_dict_size((*_sm_base13));
     _sm_base14 = simse_addressOf(self->referencedTypes);
     typesBefore = simse_dict_size((*_sm_base14));
+    sectionsBefore = simse_dict_size(reachedSections);
     _sm_expr4 = simse_dict_has((*_sm_base14), __sm_stringTable[1462]);
     if (_sm_expr4) goto L13;
     goto L14;
@@ -20434,101 +20476,132 @@ void ns1_collectProgramNames(ns1_Emitter* self) {
     _sm_expr19 = simse_spanOfStr(&section);
     _sm_expr4 = equals(simse_addressOf(_sm_expr19), __sm_stringTable[1629]);
     if (_sm_expr4) goto L27;
-    _sm_base48 = simse_addressOf(self->referencedNames);
-    _sm_expr32 = _sm_fn_2->name;
-    _sm_expr4 = simse_dict_has((*_sm_base48), _sm_expr32);
+    _sm_expr19 = simse_spanOfStr(&symbol);
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1629]));
     if (_sm_expr4) goto L36;
-    _sm_expr4 = simse_dict_has((*_sm_base48), symbol);
-    if (_sm_expr4) goto L36;
-    goto L27;
+    goto L37;
     L36:;
-    _sm_expr4 = simse_dict_has(reachedSections, section);
-    if (_sm_expr4) goto L27;
+    _sm_expr4 = simse_dict_has((*(simse_addressOf(self->referencedNames))), symbol);
+    if (_sm_expr4) goto L38;
+    goto L27;
+    L38:;
+    simse_dict_insert(reachedSections, section, true);
+    goto L27;
+    L37:;
+    _sm_expr35 = _sm_fn_2->name;
+    _sm_expr4 = simse_dict_has((*(simse_addressOf(self->referencedNames))), _sm_expr35);
+    if (_sm_expr4) goto L41;
+    goto L27;
+    L41:;
     simse_dict_insert(reachedSections, section, true);
     goto L27;
     L28:;
     bodyAt = 0;
-    _sm_base50 = simse_spanOf(simse_addressOf(self->functions));
-    _sm_for47 = iter(simse_addressOf(_sm_base50));
-    L41:;
+    _sm_base51 = simse_spanOf(simse_addressOf(self->functions));
+    _sm_for47 = iter(simse_addressOf(_sm_base51));
+    L43:;
     _sm_expr4 = tryAdvance(&_sm_for47, &_sm_fn_3);
-    if (!(_sm_expr4)) goto L42;
+    if (!(_sm_expr4)) goto L44;
     at = bodyAt;
     bodyAt = bodyAt + 1;
     _sm_expr4 = _sm_fn_3->prelude;
-    if (_sm_expr4) goto L44;
-    goto L41;
-    L44:;
+    if (_sm_expr4) goto L46;
+    goto L43;
+    L46:;
     _sm_expr4 = _sm_fn_3->hasBody;
-    if (_sm_expr4) goto L45;
-    goto L46;
-    L45:;
+    if (_sm_expr4) goto L47;
+    goto L48;
+    L47:;
     _sm_expr4 = ns1_reachesPreludeBody(self, _sm_fn_3);
-    if (_sm_expr4) goto L48;
-    goto L41;
-    L48:;
+    if (_sm_expr4) goto L50;
+    goto L43;
+    L50:;
     _sm_expr4 = simse_dict_has(countedBodies, at);
     ns1_cgReachHoldCount = _sm_expr4;
     ns1_collectNames(self, simse_addressOf(_sm_fn_3->decl), simse_addressOf(self->referencedNames));
     ns1_cgReachHoldCount = false;
     simse_dict_insert(countedBodies, at, true);
-    goto L41;
-    L46:;
+    goto L43;
+    L48:;
     reachedName = false;
-    _sm_base57 = simse_addressOf(_sm_fn_3->decl);
-    _sm_expr16 = ns2_xmlAttr(_sm_base57, ns3_AstNodeAttributeKind::HasNativeSymbol);
-    _sm_base58 = *(_sm_expr16);
-    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base58))), __sm_stringTable[1429]);
-    if (_sm_expr4) goto L49;
-    goto L50;
-    L49:;
-    _sm_base59 = simse_addressOf(self->referencedNames);
-    ns3_sourceGenUnquote(&_sm_expr44, ns2_xmlAttr(_sm_base57, ns3_AstNodeAttributeKind::NativeSymbol));
-    reachedName = simse_dict_has((*_sm_base59), _sm_expr44);
-    goto L51;
-    L50:;
-    _sm_expr47 = _sm_fn_3->name;
-    reachedName = simse_dict_has((*(simse_addressOf(self->referencedNames))), _sm_expr47);
+    _sm_base58 = simse_addressOf(_sm_fn_3->decl);
+    _sm_expr16 = ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::HasNativeSymbol);
+    _sm_base59 = *(_sm_expr16);
+    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base59))), __sm_stringTable[1429]);
+    if (_sm_expr4) goto L51;
+    goto L52;
     L51:;
-    if (reachedName) goto L57;
-    _sm_expr16 = ns2_xmlAttr(_sm_base57, ns3_AstNodeAttributeKind::Generator);
-    _sm_base65 = *(_sm_expr16);
-    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base65))), __sm_stringTable[1492]);
-    if (_sm_expr4) goto L54;
-    goto L57;
-    L54:;
-    ns1_cgGeneratorArg(&_sm_section_2, ns2_xmlAttr(_sm_base57, ns3_AstNodeAttributeKind::GeneratorArgs), 0);
+    _sm_base60 = simse_addressOf(self->referencedNames);
+    ns3_sourceGenUnquote(&_sm_expr45, ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::NativeSymbol));
+    reachedName = simse_dict_has((*_sm_base60), _sm_expr45);
+    goto L53;
+    L52:;
+    _sm_expr48 = _sm_fn_3->name;
+    reachedName = simse_dict_has((*(simse_addressOf(self->referencedNames))), _sm_expr48);
+    L53:;
+    bySection = false;
+    if (reachedName) goto L59;
+    _sm_expr16 = ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::Generator);
+    _sm_base66 = *(_sm_expr16);
+    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base66))), __sm_stringTable[1492]);
+    if (_sm_expr4) goto L56;
+    goto L59;
+    L56:;
+    ns1_cgGeneratorArg(&_sm_section_2, ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::GeneratorArgs), 0);
     _sm_expr19 = simse_spanOfStr(&_sm_section_2);
     _sm_expr4 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1629]));
-    if (_sm_expr4) goto L56;
-    goto L57;
-    L56:;
-    reachedName = simse_dict_has(reachedSections, _sm_section_2);
-    L57:;
-    if (reachedName) goto L59;
-    goto L41;
-    L59:;
-    ns1_collectTypeNames(self, simse_addressOf(_sm_fn_3->receiver));
-    _sm_expr55 = ns2_xmlChildPtr(_sm_base57, ns3_AstNodeKind::ReturnType);
-    ns1_collectTypeNames(self, _sm_expr55);
-    ns2_xmlChildren(&params, _sm_base57, ns3_AstNodeKind::Param);
-    _sm_base75 = simse_spanOf(&params);
-    _sm_for46 = iter(simse_addressOf(_sm_base75));
+    if (_sm_expr4) goto L60;
+    goto L59;
     L60:;
+    _sm_expr4 = simse_dict_has(reachedSections, _sm_section_2);
+    if (_sm_expr4) goto L58;
+    goto L59;
+    L58:;
+    reachedName = true;
+    bySection = true;
+    L59:;
+    if (reachedName) goto L62;
+    goto L43;
+    L62:;
+    if (bySection) goto L67;
+    _sm_expr16 = ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::Generator);
+    _sm_base72 = *(_sm_expr16);
+    _sm_expr4 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_base72))), __sm_stringTable[1492]);
+    if (_sm_expr4) goto L63;
+    goto L67;
+    L63:;
+    ns1_cgGeneratorArg(&_sm_section_3, ns2_xmlAttr(_sm_base58, ns3_AstNodeAttributeKind::GeneratorArgs), 0);
+    _sm_expr19 = simse_spanOfStr(&_sm_section_3);
+    _sm_expr4 = (!equals(simse_addressOf(_sm_expr19), __sm_stringTable[1629]));
+    if (_sm_expr4) goto L66;
+    goto L67;
+    L66:;
+    simse_dict_insert(reachedSections, _sm_section_3, true);
+    L67:;
+    ns1_collectTypeNames(self, simse_addressOf(_sm_fn_3->receiver));
+    _sm_expr64 = ns2_xmlChildPtr(_sm_base58, ns3_AstNodeKind::ReturnType);
+    ns1_collectTypeNames(self, _sm_expr64);
+    ns2_xmlChildren(&params, _sm_base58, ns3_AstNodeKind::Param);
+    _sm_base82 = simse_spanOf(&params);
+    _sm_for46 = iter(simse_addressOf(_sm_base82));
+    L68:;
     _sm_expr4 = tryAdvance(&_sm_for46, &param);
-    if (!(_sm_expr4)) goto L41;
-    _sm_expr59 = ns2_xmlChildPtr(param, ns3_AstNodeKind::Type);
-    ns1_collectTypeNames(self, _sm_expr59);
-    goto L60;
-    L42:;
+    if (!(_sm_expr4)) goto L43;
+    _sm_expr68 = ns2_xmlChildPtr(param, ns3_AstNodeKind::Type);
+    ns1_collectTypeNames(self, _sm_expr68);
+    goto L68;
+    L44:;
     _sm_expr8 = simse_dict_size((*(simse_addressOf(self->referencedNames))));
     _sm_expr4 = _sm_expr8 != namesBefore;
-    if (_sm_expr4) goto L62;
+    if (_sm_expr4) goto L70;
     _sm_expr8 = simse_dict_size((*(simse_addressOf(self->referencedTypes))));
     _sm_expr4 = _sm_expr8 != typesBefore;
-    if (_sm_expr4) goto L62;
+    if (_sm_expr4) goto L70;
+    _sm_expr8 = simse_dict_size(reachedSections);
+    _sm_expr4 = _sm_expr8 != sectionsBefore;
+    if (_sm_expr4) goto L70;
     goto L11;
-    L62:;
+    L70:;
     changed = true;
     goto L11;
     L12:;
@@ -120093,15 +120166,6 @@ inline V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identi
 }
 
 template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
-}
-
-template <class K, class V>
 inline Bool simse_dict_has(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
     return simse_dict_getPtr(self, key) != nullptr;
 }
@@ -120172,16 +120236,15 @@ inline Char simse_str_charAt(const Str& self, Int index) {
     return (Char) self[index];
 }
 
-inline Opt<Float64> simse_str_toFloat(const Str& self) {
-    if (self.empty()) return Opt<Float64>();
+inline Bool simse_str_tryToFloat(const Str& self, Float64* out) {
+    if (self.empty()) return false;
     const char* begin = self.data();
     char* end = nullptr;
     errno = 0;
     const Float64 value = std::strtod(begin, &end);
-    if (end != begin + self.size() || errno == ERANGE) return Opt<Float64>();
-    Opt<Float64> result;
-    result.setValue(value);
-    return result;
+    if (end != begin + self.size() || errno == ERANGE) return false;
+    *out = value;
+    return true;
 }
 
 inline void simse_str_initByValue(Str& self, const Str& value) {
@@ -120195,6 +120258,15 @@ inline Str simse_num_toString(const T& self) {
 
 inline Str simse_bool_toString(Bool self) {
     return self ? "true" : "false";
+}
+
+template <class K, class V>
+inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
+    const V* found = simse_dict_getPtr(self, key);
+    if (found == nullptr) return Opt<V>();
+    Opt<V> result;
+    result.setValue(*found);
+    return result;
 }
 
 Int64 simse_nowMillis() {
